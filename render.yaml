@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: mini-farm
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node node-server.js
+    healthCheckPath: /api/ping
+    envVars:
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: FARM_ADMIN_KEY
+        sync: false

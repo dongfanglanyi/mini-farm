@@ -1,0 +1,3912 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>小小农场 · 种田小游戏</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 16px; min-height: 100vh;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #4a3320;
+    background:
+      radial-gradient(circle at 20% 0%, rgba(255,255,255,.55), transparent 45%),
+      linear-gradient(180deg, #cdebaa 0%, #9ad67d 42%, #63b25c 100%);
+    background-attachment: fixed;
+  }
+  .app { max-width: 1080px; margin: 0 auto; }
+
+  /* ===== 顶部状态栏 ===== */
+  .hud {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    background: #fffaf0; border: 3px solid #6b4a2a; border-radius: 18px; padding: 10px 14px;
+    box-shadow: 0 5px 0 #5d3f24, 0 14px 28px rgba(40,60,20,.18);
+  }
+  .logo { font-size: 21px; font-weight: 800; color: #6b4a2a; letter-spacing: .5px; }
+  .hud-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; color: #5a3a1c;
+    background: #f7e9cb; border: 2px solid #d8bd8a; border-radius: 999px; padding: 4px 11px;
+  }
+  .pill b { color: #a35a12; }
+  .daypill { padding: 6px 10px; }
+  .daytrack { width: 86px; height: 8px; border-radius: 99px; background: #e4d4b2; overflow: hidden; }
+  .daytrack i {
+    display: block; height: 100%; width: 100%; transform-origin: left center; transform: scaleX(0);
+    background: linear-gradient(90deg, #8fd14f, #4caf50);
+  }
+  .netpill .dot { width: 8px; height: 8px; border-radius: 50%; background: #b9ad97; display: inline-block; }
+  .netpill.on .dot { background: #4caf50; box-shadow: 0 0 6px #4caf50; }
+  .userpill { max-width: 170px; }
+  .userpill b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .icon-btn {
+    width: 34px; height: 34px; border: 2px solid #d8bd8a; border-radius: 10px; background: #f7e9cb;
+    font-size: 16px; line-height: 1; cursor: pointer; color: #6b4a2a; box-shadow: 0 3px 0 #d8bd8a;
+    transition: transform .08s;
+  }
+  .icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #d8bd8a; }
+
+  .hint {
+    margin: 12px 2px 10px; font-size: 13px; color: #3f5b2c; font-weight: 600; line-height: 1.7;
+    background: rgba(255,255,255,.45); border-radius: 10px; padding: 8px 12px;
+    border: 1px dashed rgba(90,120,60,.45);
+  }
+
+  /* ===== 主布局 ===== */
+  .main { display: flex; gap: 16px; align-items: flex-start; }
+  .farm-wrap {
+    position: relative; flex: 1; min-width: 0; border: 3px solid #6b4a2a; border-radius: 18px;
+    background: #fffaf0; padding: 12px;
+    box-shadow: 0 5px 0 #5d3f24, 0 14px 28px rgba(40,60,20,.16);
+  }
+  .farm-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 9px; padding: 0 2px; }
+  .farm-title { font-size: 14px; font-weight: 800; color: #6b4a2a; }
+  .mini-btn {
+    border: 2px solid #d8bd8a; background: #f7e9cb; border-radius: 9px; padding: 3px 9px;
+    font-size: 12px; font-weight: 700; color: #a35a12; cursor: pointer; font-family: inherit;
+  }
+  .mini-btn:active { transform: translateY(1px); }
+  .toolbar { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  .toolbar span {
+    font-size: 11px; font-weight: 700; color: #5a4a30; background: #f1e3c4; border-radius: 999px;
+    padding: 3px 8px; white-space: nowrap;
+  }
+
+  .stage { position: relative; }
+  .field { display: grid; grid-template-columns: repeat(6, 1fr); gap: clamp(4px, 1vw, 8px); }
+
+  /* ===== 地块 ===== */
+  .tile {
+    position: relative; aspect-ratio: 1 / 1; padding: 0; border: 0; border-radius: 10px; cursor: pointer;
+    font: inherit; overflow: hidden; background: #8a5a33;
+    box-shadow: inset 0 3px 0 rgba(255,255,255,.16), inset 0 -5px 0 rgba(0,0,0,.22), 0 2px 4px rgba(0,0,0,.15);
+    transition: transform .08s ease, filter .25s ease;
+  }
+  .tile:active { transform: translateY(2px); }
+  .tile.wild {
+    background:
+      radial-gradient(circle at 22% 28%, #8fd15a 0 9%, transparent 10%),
+      radial-gradient(circle at 68% 22%, #7cc24a 0 7%, transparent 8%),
+      radial-gradient(circle at 74% 66%, #8fd15a 0 8%, transparent 9%),
+      radial-gradient(circle at 30% 72%, #6bb33c 0 8%, transparent 9%),
+      linear-gradient(160deg, #75bb45, #5ea337);
+  }
+  .tile.wild::after {
+    content: '🌿'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    font-size: 24px; opacity: .26; pointer-events: none;
+  }
+  .tile.soil { background: repeating-linear-gradient(90deg, #8b5e3c 0 10px, #7c5233 10px 20px); }
+  .tile.growing { background: repeating-linear-gradient(90deg, #7d5333 0 10px, #6d472b 10px 20px); }
+  .tile.wet { filter: brightness(.82) saturate(1.15); }
+  .tile.locked {
+    background: repeating-linear-gradient(45deg, #6f5c49 0 9px, #7d6a55 9px 18px); cursor: pointer;
+  }
+  .lock {
+    position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
+    justify-content: center; gap: 2px; font-size: 16px; color: #f0e6d2;
+    text-shadow: 0 1px 2px rgba(0,0,0,.4); z-index: 2; pointer-events: none;
+  }
+  .tile.locked .lock { display: flex; }
+  .lock b { font-size: 11px; font-weight: 700; color: #ffd98a; }
+  .tile.locked.can .lock b { color: #b6ff9a; }
+  .tile.locked.can .lock { animation: canPulse 1.6s ease-in-out infinite; }
+
+  .crop {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: clamp(17px, 5vmin, 38px); transform: scale(1); transition: transform .3s ease;
+    pointer-events: none; filter: drop-shadow(0 2px 1px rgba(0,0,0,.25));
+  }
+  .tile.growing .crop { padding-bottom: 8px; }
+  .drop {
+    position: absolute; top: 3px; right: 5px; font-size: 11px; opacity: 0; transition: opacity .3s;
+    pointer-events: none; animation: dropBob 1.4s ease-in-out infinite;
+  }
+  .bar {
+    position: absolute; left: 9%; right: 9%; bottom: 5px; height: 5px; border-radius: 99px;
+    background: rgba(0,0,0,.3); overflow: hidden; opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  .tile.growing .bar { opacity: 1; }
+  .tile.ready .bar { opacity: 0; }
+  .bar i {
+    display: block; height: 100%; width: 100%; transform-origin: left center; transform: scaleX(0);
+    background: linear-gradient(90deg, #a6e65a, #57b93e);
+  }
+  .tile.ready { animation: readyPulse 1.5s ease-in-out infinite; z-index: 1; }
+  .tile.ready::before {
+    content: '✨'; position: absolute; top: 1px; left: 3px; font-size: 12px;
+    animation: twinkle 1.2s ease-in-out infinite;
+  }
+  .tile.shake { animation: shakeIt .3s; }
+
+  /* ===== 角色 ===== */
+  .actor {
+    position: absolute; left: 0; top: 0; pointer-events: none; z-index: 4;
+    display: flex; align-items: flex-end; justify-content: center;
+    will-change: transform;
+  }
+  .actor .avatar {
+    font-size: inherit; line-height: 1; transform-origin: 50% 90%;
+    filter: drop-shadow(0 3px 2px rgba(0,0,0,.3));
+  }
+  .actor.walk .avatar { animation: walkBob .36s ease-in-out infinite; }
+  .actor .shadow {
+    position: absolute; bottom: 1%; left: 50%; width: 58%; height: 13%; border-radius: 50%;
+    background: rgba(0,0,0,.28); transform: translateX(-50%); filter: blur(2px);
+  }
+  .actor .name {
+    position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 1px;
+    font-size: 10px; font-weight: 700; color: #fff; background: rgba(40,30,20,.62);
+    padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+  }
+
+  .prompt {
+    position: absolute; top: 8px; left: 50%; transform: translate(-50%, -8px);
+    background: rgba(35,25,15,.9); color: #fff8e8; font-size: 12px; font-weight: 700;
+    padding: 6px 12px; border-radius: 999px; opacity: 0; transition: .18s;
+    pointer-events: none; z-index: 7; white-space: nowrap;
+  }
+  .prompt.show { opacity: 1; transform: translate(-50%, 0); }
+  .prompt b { background: #ffcf5c; color: #4a3320; border-radius: 5px; padding: 0 4px; }
+
+  .dpad {
+    display: none; position: absolute; right: 8px; bottom: 8px; z-index: 6;
+    grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(3, 42px); gap: 4px;
+  }
+  @media (pointer: coarse) { .dpad { display: grid; } }
+  .dpad button {
+    border: 2px solid rgba(90,60,30,.5); background: rgba(255,250,240,.78); border-radius: 10px;
+    font-size: 15px; color: #6b4a2a; font-family: inherit; cursor: pointer; padding: 0;
+  }
+  .dpad .up { grid-area: 1 / 2; }
+  .dpad .left { grid-area: 2 / 1; }
+  .dpad .act { grid-area: 2 / 2; }
+  .dpad .right { grid-area: 2 / 3; }
+  .dpad .down { grid-area: 3 / 2; }
+  .dpad .act { background: #4caf50; color: #fff; font-weight: 800; box-shadow: 0 2px 0 #2f7d33; }
+
+  .fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 3; }
+  .night {
+    position: absolute; inset: 0; border-radius: 15px; pointer-events: none; z-index: 5;
+    background: linear-gradient(180deg, #0a1b46, #173a67); mix-blend-mode: multiply;
+    opacity: 0; transition: opacity .6s ease;
+  }
+  .toast {
+    position: absolute; left: 50%; top: 44px; transform: translate(-50%, 8px); opacity: 0;
+    background: rgba(45,32,18,.92); color: #fff6e5; font-size: 13px; font-weight: 600;
+    padding: 7px 14px; border-radius: 999px; pointer-events: none; transition: .25s;
+    white-space: nowrap; max-width: 92%; z-index: 9;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .float {
+    position: absolute; transform: translate(-50%,-50%); font-size: 15px; font-weight: 800; color: #fff;
+    text-shadow: 0 2px 0 #4a8a2a, 0 0 8px rgba(0,0,0,.35);
+    animation: floatUp .95s ease-out forwards; pointer-events: none; white-space: nowrap;
+  }
+
+  /* ===== 右侧面板 ===== */
+  .side {
+    width: 308px; flex: none; background: #fffaf0; border: 3px solid #6b4a2a; border-radius: 16px;
+    padding: 12px; box-shadow: 0 5px 0 #5d3f24;
+  }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs button {
+    flex: 1; padding: 7px 0; border-radius: 10px; border: 2px solid #d8bd8a; background: #f7e9cb;
+    color: #6b4a2a; font-weight: 800; font-size: 13px; font-family: inherit; cursor: pointer;
+  }
+  .tabs button.on { background: #6b4a2a; border-color: #4a2f18; color: #fff6e5; }
+  .panel { max-height: min(60vh, 540px); overflow-y: auto; padding-right: 4px; }
+  .panel::-webkit-scrollbar { width: 8px; }
+  .panel::-webkit-scrollbar-thumb { background: #d8bd8a; border-radius: 8px; }
+
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .card {
+    display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 12px;
+    background: #f7ebd3; border: 2px solid #dcc39a; cursor: pointer; transition: .15s;
+  }
+  .card:hover { transform: translateY(-1px); border-color: #b99253; }
+  .card.active { border-color: #4caf50; background: #eaf7dd; box-shadow: 0 0 0 3px rgba(76,175,80,.18); }
+  .card-emoji { font-size: 26px; width: 34px; text-align: center; flex: none; }
+  .card-body { flex: 1; min-width: 0; }
+  .card-title {
+    font-weight: 700; color: #5a3a1c; font-size: 14px; display: flex;
+    justify-content: space-between; gap: 6px; align-items: center;
+  }
+  .stock { color: #8a7a5c; font-weight: 600; font-size: 12px; flex: none; }
+  .card-sub { font-size: 11px; color: #8a7558; margin-top: 2px; }
+  .buy, .sell, .tbtn {
+    flex: none; border: 0; border-radius: 10px; padding: 6px 9px; font-weight: 800; font-size: 12px;
+    font-family: inherit; cursor: pointer; color: #fff; background: #4caf50; box-shadow: 0 3px 0 #2f7d33;
+    transition: transform .08s;
+  }
+  .buy:active, .sell:active, .tbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 #2f7d33; }
+  .buy.no, .tbtn.no { background: #b9ad97; box-shadow: 0 3px 0 #8d806b; }
+  .sell { background: #e59a2c; box-shadow: 0 3px 0 #b06f13; }
+  .sell:active { box-shadow: 0 1px 0 #b06f13; }
+  .tbtn.on { background: #6b4a2a; box-shadow: none; cursor: default; }
+  .tbtn.wide { width: 100%; margin-bottom: 10px; padding: 9px; font-size: 13px; }
+  .tag { font-size: 9px; background: #7b5cff; color: #fff; border-radius: 4px; padding: 1px 4px; flex: none; }
+  .group-head {
+    display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: #6b4a2a;
+    margin: 12px 2px 6px;
+  }
+  .group-head:first-child { margin-top: 0; }
+  .group-head span {
+    font-size: 10px; font-weight: 600; color: #9a8564; background: #f1e3c4;
+    padding: 1px 6px; border-radius: 999px;
+  }
+  .empty {
+    font-size: 12px; color: #9a8564; text-align: center; padding: 14px 8px; line-height: 1.8;
+    border: 2px dashed #dcc39a; border-radius: 12px; background: rgba(255,255,255,.35);
+  }
+  .net-status {
+    font-size: 12px; font-weight: 700; border-radius: 10px; padding: 7px 10px; margin-bottom: 8px;
+    background: #f1e3c4; color: #6b4a2a;
+  }
+  .net-status.on { background: #e3f5d5; color: #3f7a2a; }
+  .name-row { display: flex; gap: 6px; margin-bottom: 8px; }
+  .name-row input {
+    flex: 1; min-width: 0; border: 2px solid #dcc39a; border-radius: 10px; padding: 6px 9px;
+    font-family: inherit; font-size: 13px; color: #5a3a1c; background: #fffdf7;
+  }
+  .name-row input:focus { outline: none; border-color: #4caf50; }
+  .net-tip { font-size: 11px; color: #8a7558; margin-top: 10px; line-height: 1.7; }
+  .net-card .card-emoji { font-size: 22px; }
+
+  .tile.stage2 .crop {
+    filter: drop-shadow(0 0 6px rgba(255,220,130,.9)) drop-shadow(0 2px 1px rgba(0,0,0,.25));
+  }
+
+  /* ===== 登录 / 注册 ===== */
+  .auth {
+    position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+    padding: 20px; background: rgba(46,66,28,.55); backdrop-filter: blur(4px); transition: opacity .25s;
+  }
+  .auth.hide { opacity: 0; pointer-events: none; }
+  .auth-card {
+    width: min(360px, 100%); background: #fffaf0; border: 3px solid #6b4a2a; border-radius: 20px;
+    padding: 22px 20px 18px; box-shadow: 0 6px 0 #4f3419, 0 24px 48px rgba(0,0,0,.28);
+  }
+  .auth-logo { font-size: 26px; font-weight: 800; color: #6b4a2a; text-align: center; }
+  .auth-sub { font-size: 12px; color: #8a7558; text-align: center; margin: 6px 0 16px; }
+  .auth-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .auth-tabs button {
+    flex: 1; border: 2px solid #d8bd8a; background: #f7e9cb; border-radius: 10px; padding: 8px 0;
+    font-weight: 800; font-size: 14px; color: #6b4a2a; font-family: inherit; cursor: pointer;
+  }
+  .auth-tabs button.on { background: #6b4a2a; border-color: #4a2f18; color: #fff6e5; }
+  .auth-field { display: block; margin-bottom: 10px; font-size: 12px; font-weight: 700; color: #6b4a2a; }
+  .auth-field[hidden] { display: none; }
+  .auth-field input {
+    display: block; width: 100%; margin-top: 5px; border: 2px solid #dcc39a; border-radius: 10px;
+    padding: 8px 10px; font-family: inherit; font-size: 14px; color: #5a3a1c; background: #fffdf7;
+  }
+  .auth-field input:focus { outline: none; border-color: #4caf50; }
+  .auth-msg { min-height: 18px; font-size: 12px; font-weight: 700; color: #d1453b; margin: 2px 0 8px; }
+  .auth-submit {
+    width: 100%; border: 0; border-radius: 12px; padding: 11px; font-size: 15px; font-weight: 800;
+    color: #fff; font-family: inherit; background: #4caf50; box-shadow: 0 4px 0 #2f7d33; cursor: pointer;
+  }
+  .auth-submit:active { transform: translateY(2px); box-shadow: 0 2px 0 #2f7d33; }
+  .auth-submit:disabled { background: #b9ad97; box-shadow: 0 4px 0 #8d806b; cursor: default; }
+  .auth-hint { font-size: 11px; color: #9a8564; text-align: center; margin-top: 12px; line-height: 1.6; }
+  .auth-contact { font-size: 12px; font-weight: 700; color: #6b4a2a; text-align: center; margin-top: 8px; }
+  .auth-mode {
+    font-size: 12px; font-weight: 700; text-align: center; border-radius: 8px;
+    padding: 7px 10px; margin-bottom: 10px; background: #f1ece1; color: #8a7558; line-height: 1.5;
+  }
+  .auth-mode.on { background: #e6f6e4; color: #2f7d33; }
+  .auth-mode.off { background: #fff2dc; color: #a8681a; }
+
+  /* ===== 聊天 ===== */
+  .chat-btn { position: relative; }
+  .chat-badge {
+    position: absolute; top: -4px; right: -4px; min-width: 15px; height: 15px; padding: 0 3px;
+    border-radius: 8px; background: #e14b3b; color: #fff; font-size: 10px; font-style: normal;
+    font-weight: 800; line-height: 15px; text-align: center;
+  }
+  .chat-panel {
+    position: fixed; right: 16px; bottom: 16px; z-index: 90; width: 300px; height: 360px;
+    display: flex; flex-direction: column; background: #fffaf0; border: 3px solid #6b4a2a;
+    border-radius: 16px; box-shadow: 0 6px 0 #4f3419, 0 18px 36px rgba(0,0,0,.28); overflow: hidden;
+  }
+  .chat-panel[hidden] { display: none; }
+  .chat-head {
+    display: flex; align-items: center; justify-content: space-between; padding: 8px 12px;
+    background: #6b4a2a; color: #fff6e5; font-size: 13px;
+  }
+  .chat-close { border: 0; background: transparent; color: #fff6e5; font-size: 15px; cursor: pointer; font-family: inherit; }
+  .chat-list {
+    flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: #fdf6e8;
+  }
+  .chat-empty { color: #a3927a; font-size: 12px; text-align: center; margin-top: 14px; }
+  .chat-msg {
+    font-size: 12px; line-height: 1.5; background: #fff; border: 1px solid #eadbbe; border-radius: 10px;
+    padding: 6px 9px; color: #5a3a1c; word-break: break-word;
+  }
+  .chat-msg b { color: #2f7d33; font-weight: 800; }
+  .chat-msg.mine { background: #eaf7dd; }
+  .chat-foot { display: flex; gap: 6px; padding: 8px; background: #f7e9cb; }
+  .chat-foot input {
+    flex: 1; min-width: 0; border: 2px solid #dcc39a; border-radius: 9px; padding: 6px 8px;
+    font-family: inherit; font-size: 12px; color: #5a3a1c; background: #fffdf7;
+  }
+  .chat-foot input:focus { outline: none; border-color: #4caf50; }
+  .chat-foot button {
+    border: 0; border-radius: 9px; padding: 0 12px; background: #4caf50; color: #fff;
+    font-weight: 800; font-size: 12px; font-family: inherit; cursor: pointer;
+  }
+  .chat-foot button:disabled { background: #b9ad97; }
+  .chat-tip { font-size: 11px; color: #8a7558; text-align: center; padding: 0 8px 8px; background: #f7e9cb; }
+  @media (max-width: 640px) {
+    .chat-panel { left: 10px; right: 10px; bottom: 10px; width: auto; height: 52vh; }
+  }
+
+  /* ===== 公告 ===== */
+  .notice {
+    display: flex; align-items: flex-start; gap: 8px; margin-top: 12px;
+    background: #fff3cd; border: 2px solid #e0b84a; border-radius: 12px; padding: 9px 12px;
+    font-size: 13px; font-weight: 700; color: #7a5712; line-height: 1.6;
+  }
+  .notice[hidden] { display: none; }
+  .notice .notice-body { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; }
+  .notice button {
+    flex: none; border: 0; background: transparent; font-size: 15px; line-height: 1;
+    cursor: pointer; color: #8a6a20; padding: 0 2px;
+  }
+
+  /* ===== 管理后台 ===== */
+  .admin-card { width: min(560px, 100%); max-height: 88vh; overflow-y: auto; }
+  .admin-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .admin-head b { margin-right: auto; font-size: 14px; color: #6b4a2a; }
+  .admin-card .auth-field textarea {
+    display: block; width: 100%; margin-top: 5px; border: 2px solid #dcc39a; border-radius: 10px;
+    padding: 8px 10px; font-family: inherit; font-size: 13px; color: #5a3a1c; background: #fffdf7;
+    resize: vertical; min-height: 64px;
+  }
+  .admin-card .auth-field textarea:focus { outline: none; border-color: #4caf50; }
+  .admin-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .admin-row .grow { margin-left: auto; }
+  .admin-list { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; padding-right: 2px; }
+  .admin-player { border: 2px solid #dcc39a; border-radius: 12px; padding: 8px; background: #f7ebd3; }
+  .ap-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 700; color: #5a3a1c; }
+  .ap-head .ap-name { margin-right: auto; word-break: break-all; }
+  .ap-tag { font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 7px; background: #e4d4b2; color: #7a6440; }
+  .ap-tag.on { background: #d6f0c4; color: #3f7a2a; }
+  .ap-tag.ban { background: #ffd9d4; color: #b02a1c; }
+  .ap-sub { font-size: 11px; color: #8a7558; margin: 4px 0 6px; line-height: 1.6; word-break: break-word; }
+  .ap-controls { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; margin-top: 5px; }
+  .ap-controls input, .ap-controls select {
+    border: 2px solid #dcc39a; border-radius: 8px; padding: 4px 6px; font-family: inherit;
+    font-size: 12px; color: #5a3a1c; background: #fffdf7; min-width: 0;
+  }
+  .ap-controls input[type=number] { width: 86px; }
+  .ap-controls button {
+    border: 0; border-radius: 8px; padding: 5px 9px; font-size: 12px; font-weight: 800; color: #fff;
+    background: #4caf50; box-shadow: 0 2px 0 #2f7d33; cursor: pointer; font-family: inherit;
+  }
+  .ap-controls button.warn { background: #e5643f; box-shadow: 0 2px 0 #b04526; }
+  .ap-controls button:active { transform: translateY(1px); box-shadow: none; }
+  .admin-foot { margin-top: 12px; width: 100%; }
+
+  /* ===== 草原 / 牧场 ===== */
+  .scene-switch { gap: 3px; padding: 3px 4px; }
+  .scene-switch button {
+    border: 0; background: transparent; border-radius: 999px; padding: 4px 9px;
+    font-family: inherit; font-size: 12px; font-weight: 800; color: #6b4a2a;
+    cursor: pointer; transition: background .12s, color .12s;
+  }
+  .scene-switch button.on { background: #6b4a2a; color: #fff6e5; }
+  .scene-switch button.locked { color: #9a8564; }
+  .scene-switch button:active { transform: translateY(1px); }
+
+  .side[hidden] { display: none; }
+  .side-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 8px; padding: 0 2px;
+  }
+  .side-head b { font-size: 13px; color: #6b4a2a; }
+  .side-close {
+    width: 26px; height: 26px; border: 2px solid #d8bd8a; border-radius: 8px;
+    background: #f7e9cb; color: #6b4a2a; font-size: 13px; line-height: 1; cursor: pointer;
+    font-family: inherit; box-shadow: 0 2px 0 #d8bd8a;
+  }
+  .side-close:active { transform: translateY(1px); box-shadow: none; }
+
+  /* 农场下方的小院（给杂货铺留出地面，尺寸与地块行对齐） */
+  .yard {
+    display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(2, 1fr);
+    gap: clamp(4px, 1vw, 8px); margin-top: clamp(4px, 1vw, 8px);
+  }
+  .yard i {
+    display: block; aspect-ratio: 1 / 1; border-radius: 10px;
+    background:
+      radial-gradient(circle at 28% 32%, rgba(126,186,86,.55) 0 6%, transparent 7%),
+      radial-gradient(circle at 72% 64%, rgba(92,152,62,.5) 0 5%, transparent 6%),
+      linear-gradient(160deg, #87ca5d, #6cb449);
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,.12);
+  }
+  .yard i.dirt {
+    background: repeating-linear-gradient(90deg, #b58a55 0 9px, #a87c48 9px 18px);
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,.18);
+  }
+  .stage.visit-mode .yard { display: none; }
+  .stage.ranch-mode .field, .stage.meadow-mode .field { visibility: hidden; pointer-events: none; }
+  .stage.ranch-mode .yard, .stage.meadow-mode .yard { display: none; }
+
+  /* 杂货铺：2×2 格实体建筑，门上带门帘与招牌 */
+  .shop-building {
+    position: absolute; left: 0; top: 0; padding: 0; border: 0; background: transparent;
+    font-family: inherit; cursor: pointer; z-index: 3; transform-origin: 0 0; line-height: 1;
+  }
+  .shop-building.hide { display: none; }
+  .shop-building .sb-awning {
+    position: absolute; left: 0; right: 0; top: 0; height: 34%; border-radius: 7px 7px 3px 3px;
+    background: repeating-linear-gradient(90deg, #e5643f 0 14%, #fff3e0 14% 28%);
+    border: 2px solid #8a3f22;
+    box-shadow: 0 3px 0 rgba(90,60,30,.32), inset 0 2px 0 rgba(255,255,255,.35);
+  }
+  .shop-building .sb-sign {
+    position: absolute; left: 50%; top: -0.4em; transform: translateX(-50%);
+    font-size: .36em; font-weight: 800; color: #6b4a2a; background: #fffaf0;
+    border: 2px solid #6b4a2a; border-radius: 6px; padding: .12em .3em; white-space: nowrap;
+    box-shadow: 0 2px 0 rgba(90,60,30,.35); z-index: 2; pointer-events: none;
+  }
+  .shop-building .sb-wall {
+    position: absolute; left: 6%; right: 6%; top: 30%; bottom: 0;
+    display: flex; align-items: flex-end; justify-content: space-around; padding: 0 4% .06em;
+    background: linear-gradient(180deg, #f6e4c0, #e2c691); border: 2px solid #8a6a3a;
+    border-radius: 0 0 6px 6px; box-shadow: inset 0 -4px 0 rgba(0,0,0,.12);
+  }
+  .shop-building .sb-door {
+    font-size: .52em; line-height: 1; background: #7b4a26; color: #ffe9c8;
+    border: 2px solid #5d351a; border-radius: 6px 6px 0 0; padding: .04em .14em .02em;
+  }
+  .shop-building .sb-window { font-size: .34em; line-height: 1; opacity: .9; }
+  .shop-building.near .sb-awning { animation: canPulse 1.2s ease-in-out infinite; }
+  .shop-building.near .sb-door { box-shadow: 0 0 0 3px rgba(255,214,110,.75); }
+
+  .ranch {
+    position: absolute; inset: 0; z-index: 1; border-radius: 12px; overflow: hidden;
+    background:
+      radial-gradient(ellipse at 22% 0%, rgba(255,255,255,.55), transparent 50%),
+      linear-gradient(180deg, #cfeaff 0%, #d9f0c0 17%, #a8e07d 40%, #7cc75a 70%, #56a343 100%);
+  }
+  .ranch[hidden] { display: none; }
+  /* 牧场世界层：比视口大得多，靠 translate 跟随角色 */
+  .ranch-world {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    transform-origin: 0 0; will-change: transform; overflow: hidden;
+    background:
+      radial-gradient(ellipse at 18% 4%, rgba(255,255,255,.42), transparent 42%),
+      radial-gradient(circle at 74% 12%, rgba(255,246,180,.4) 0 3%, transparent 4%),
+      repeating-linear-gradient(0deg, transparent 0 .44em, rgba(60,130,45,.1) .44em .49em),
+      repeating-linear-gradient(90deg, transparent 0 .44em, rgba(60,130,45,.1) .44em .49em),
+      linear-gradient(180deg, #b9e88a 0%, #8fd267 38%, #6fba4f 78%, #58a343 100%);
+  }
+  .ranch-world .rw-deco {
+    position: absolute; line-height: 1; pointer-events: none; transform: translate(-50%, -50%);
+    filter: drop-shadow(0 .04em .03em rgba(0,0,0,.22));
+  }
+  .ranch-world .rw-deco.tuft { opacity: .55; }
+  .ranch-world .rw-fence {
+    position: absolute; pointer-events: none;
+    background:
+      repeating-linear-gradient(90deg, #a9773f 0 .09em, #c99a5c .09em .16em, transparent .16em .5em),
+      linear-gradient(180deg, rgba(120,86,48,.55), rgba(120,86,48,.18));
+  }
+  .ranch-world .rw-fence.h { left: 0; right: 0; height: .55em; }
+  .ranch-world .rw-fence.h.top { top: .2em; }
+  .ranch-world .rw-fence.h.bottom { bottom: .2em; }
+  .ranch-world .rw-fence.v {
+    top: 0; bottom: 0; width: .55em;
+    background:
+      repeating-linear-gradient(0deg, #a9773f 0 .09em, #c99a5c .09em .16em, transparent .16em .5em),
+      linear-gradient(90deg, rgba(120,86,48,.55), rgba(120,86,48,.18));
+  }
+  .ranch-world .rw-fence.v.left { left: .2em; }
+  .ranch-world .rw-fence.v.right { right: .2em; }
+  .r-animal {
+    position: absolute; left: 0; top: 0; z-index: 2; display: flex; align-items: flex-end;
+    justify-content: center; cursor: pointer; will-change: transform;
+  }
+  .r-animal .r-emoji {
+    line-height: 1; transform-origin: 50% 90%;
+    filter: drop-shadow(0 3px 2px rgba(0,0,0,.28));
+  }
+  .r-animal.near .r-emoji, .r-animal:active .r-emoji {
+    filter: drop-shadow(0 0 5px rgba(255,226,110,.95)) drop-shadow(0 3px 2px rgba(0,0,0,.28));
+  }
+  .r-animal .r-shadow {
+    position: absolute; bottom: 2%; left: 50%; width: 52%; height: 12%; border-radius: 50%;
+    background: rgba(0,0,0,.22); transform: translateX(-50%); filter: blur(2px);
+  }
+  .r-animal .r-lv {
+    position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+    font-size: 9px; font-weight: 700; color: #fff; background: rgba(40,60,25,.55);
+    border-radius: 999px; padding: 0 5px; white-space: nowrap;
+  }
+  .crop-bar {
+    position: absolute; left: 8px; bottom: 8px; z-index: 6; max-width: calc(100% - 160px);
+    display: flex; align-items: center; gap: 5px; padding: 6px 8px; border-radius: 12px;
+    background: rgba(255,250,240,.82); border: 2px solid rgba(107,74,42,.45);
+    box-shadow: 0 3px 8px rgba(40,60,20,.18); overflow-x: auto; white-space: nowrap;
+  }
+  .crop-bar[hidden] { display: none; }
+  .crop-bar .crop-empty { font-size: 11px; font-weight: 700; color: #8a7558; }
+  .crop-chip {
+    flex: none; display: flex; align-items: center; gap: 3px; border: 2px solid #dcc39a;
+    background: #fffdf7; border-radius: 9px; padding: 3px 7px; font-family: inherit;
+    font-size: 12px; font-weight: 800; color: #5a3a1c; cursor: pointer;
+  }
+  .crop-chip b { font-size: 10px; color: #8a7558; }
+  .crop-chip.on { border-color: #4caf50; background: #eaf7dd; box-shadow: 0 0 0 2px rgba(76,175,80,.16); }
+  .crop-chip:active { transform: translateY(1px); }
+  .held-crop {
+    position: absolute; bottom: calc(100% + 15px); left: 50%; transform: translateX(-50%);
+    opacity: 0; font-size: .55em; line-height: 1; transition: opacity .15s;
+    pointer-events: none; animation: dropBob 1.2s ease-in-out infinite;
+  }
+  .held-crop.show { opacity: 1; }
+
+  .meadow {
+    position: absolute; inset: 0; z-index: 1; border-radius: 12px; overflow: hidden;
+    background:
+      radial-gradient(ellipse at 18% 10%, rgba(255,255,255,.4), transparent 42%),
+      radial-gradient(circle at 74% 26%, #fff3b0 0 3px, transparent 4px),
+      radial-gradient(circle at 31% 66%, #ffd6e7 0 3px, transparent 4px),
+      repeating-linear-gradient(112deg, transparent 0 22px, rgba(60,130,45,.14) 22px 24px),
+      linear-gradient(180deg, #b9e88a 0%, #86cc62 46%, #5aa845 100%);
+  }
+  .meadow[hidden] { display: none; }
+  .meadow::after {
+    content: '🌾   🌿      🍀   🌿'; position: absolute; left: 5%; right: 5%; bottom: 3%;
+    font-size: 18px; letter-spacing: 2.2em; opacity: .45; pointer-events: none;
+    white-space: nowrap; z-index: 0;
+  }
+  .stage.meadow-mode .field { visibility: hidden; pointer-events: none; }
+  .m-animal {
+    position: absolute; left: 0; top: 0; z-index: 2; display: flex; align-items: flex-end;
+    justify-content: center; cursor: pointer; will-change: transform;
+  }
+  .m-animal .m-emoji {
+    line-height: 1; transform-origin: 50% 90%;
+    filter: drop-shadow(0 3px 2px rgba(0,0,0,.28)); transition: filter .12s;
+  }
+  .m-animal:hover .m-emoji, .m-animal.near .m-emoji {
+    filter: drop-shadow(0 0 5px rgba(255,226,110,.95)) drop-shadow(0 3px 2px rgba(0,0,0,.28));
+  }
+  .m-animal .m-shadow {
+    position: absolute; bottom: 2%; left: 50%; width: 52%; height: 12%; border-radius: 50%;
+    background: rgba(0,0,0,.22); transform: translateX(-50%); filter: blur(2px);
+  }
+  .m-animal .m-lv {
+    position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+    font-size: 9px; font-weight: 700; color: #fff; background: rgba(40,60,25,.55);
+    border-radius: 999px; padding: 0 5px; white-space: nowrap;
+  }
+
+  .ranch-pass {
+    border: 2px solid #dcc39a; border-radius: 12px; padding: 10px; background: #fdf3e0;
+    margin-bottom: 10px;
+  }
+  .ranch-pass .tbtn { margin-top: 8px; }
+  .feed-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .feed-chip {
+    border: 2px solid #dcc39a; background: #fffdf7; border-radius: 9px; padding: 3px 7px;
+    font-size: 12px; font-weight: 700; color: #5a3a1c; font-family: inherit; cursor: pointer;
+  }
+  .feed-chip.on { border-color: #4caf50; background: #eaf7dd; box-shadow: 0 0 0 2px rgba(76,175,80,.16); }
+  .feed-chip.none { opacity: .45; cursor: default; }
+  .animal-card {
+    display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 12px;
+    background: #f7ebd3; border: 2px solid #dcc39a;
+  }
+  .animal-card .a-emoji { width: 34px; text-align: center; flex: none; line-height: 1; }
+  .animal-card .a-emoji.baby { font-size: 19px; }
+  .animal-card .a-emoji.adult { font-size: 27px; }
+  .animal-body { flex: 1; min-width: 0; }
+  .animal-title {
+    font-size: 13px; font-weight: 800; color: #5a3a1c; display: flex; gap: 5px;
+    align-items: center; flex-wrap: wrap;
+  }
+  .animal-title .badge {
+    font-size: 9px; font-weight: 700; border-radius: 999px; padding: 1px 6px;
+    background: #e4d4b2; color: #7a6440;
+  }
+  .animal-title .badge.grown { background: #d6f0c4; color: #3f7a2a; }
+  .animal-sub { font-size: 11px; color: #8a7558; margin-top: 2px; line-height: 1.5; }
+  .growtrack { height: 6px; border-radius: 99px; background: #e4d4b2; overflow: hidden; margin-top: 4px; }
+  .growtrack i {
+    display: block; height: 100%; width: 100%; transform-origin: left center;
+    background: linear-gradient(90deg, #a6e65a, #57b93e);
+  }
+  .animal-acts { display: flex; flex-direction: column; gap: 4px; flex: none; }
+  .animal-acts button {
+    border: 0; border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 800;
+    color: #fff; font-family: inherit; cursor: pointer;
+  }
+  .animal-acts .feed { background: #4caf50; box-shadow: 0 2px 0 #2f7d33; }
+  .animal-acts .asell { background: #e59a2c; box-shadow: 0 2px 0 #b06f13; }
+  .animal-acts .afree { background: #b9ad97; box-shadow: 0 2px 0 #8d806b; }
+  .animal-acts button:disabled { background: #b9ad97; box-shadow: 0 2px 0 #8d806b; cursor: default; }
+  .animal-acts button:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+  @media (max-width: 900px) {
+    .list.animals { grid-template-columns: 1fr; }
+  }
+
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translate(-50%, -30%) scale(.8); }
+    25% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -190%) scale(1.05); }
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: .2; transform: scale(.8); }
+    50% { opacity: 1; transform: scale(1.15); }
+  }
+  @keyframes dropBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(2px); }
+  }
+  @keyframes canPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
+  @keyframes readyPulse {
+    0%, 100% { box-shadow: inset 0 0 0 0 rgba(255,230,120,0), inset 0 3px 0 rgba(255,255,255,.16), 0 2px 4px rgba(0,0,0,.15); }
+    50% { box-shadow: inset 0 0 0 3px rgba(255,225,100,.85), inset 0 3px 0 rgba(255,255,255,.16), 0 2px 4px rgba(0,0,0,.15); }
+  }
+  @keyframes shakeIt {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+  @keyframes walkBob {
+    0%, 100% { transform: translateY(0) rotate(-2deg); }
+    50% { transform: translateY(-3px) rotate(2deg); }
+  }
+
+  @media (max-width: 900px) {
+    body { padding: 10px; }
+    .main { flex-direction: column; }
+    .side { width: 100%; }
+    .list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .panel .list .empty { grid-column: 1 / -1; }
+    .panel { max-height: none; }
+    .hint { font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hud">
+    <div class="logo">🌾 小小农场</div>
+    <div class="hud-right">
+      <div class="pill"><span>💰</span><b id="coins">0</b></div>
+      <div class="pill"><span>📅</span>第 <b id="day">1</b> 天</div>
+      <div class="pill daypill" title="一天的进度"><div class="daytrack"><i id="dayfill"></i></div></div>
+      <div class="pill netpill" id="netPill"><i class="dot"></i><span id="netText">单机</span></div>
+      <div class="pill userpill" id="userPill" title="当前账号"><span>👤</span><b id="userName">未登录</b></div>
+      <div class="pill scene-switch" id="sceneSwitch" title="切换场景">
+        <button type="button" data-scene="farm" class="on">🏡 农场</button>
+        <button type="button" data-scene="meadow">🐄 草原</button>
+        <button type="button" data-scene="ranch">🐑 牧场</button>
+      </div>
+      <button type="button" class="icon-btn chat-btn" id="chatBtn" title="聊天">💬<i class="chat-badge" id="chatBadge" hidden>0</i></button>
+      <button type="button" class="icon-btn" id="adminBtn" title="管理员">🛡</button>
+      <button type="button" class="icon-btn" id="logout" title="退出登录">🚪</button>
+      <button type="button" class="icon-btn" id="mute" title="音效开关">🔊</button>
+      <button type="button" class="icon-btn" id="reset" title="重新开始">⟳</button>
+    </div>
+  </header>
+
+  <div class="notice" id="notice" hidden>
+    <span>📢</span>
+    <div class="notice-body" id="noticeText"></div>
+    <button type="button" id="noticeClose" title="关闭公告">✕</button>
+  </div>
+
+  <div class="hint">
+    WASD / 方向键移动角色 · 点击草地开垦 · 选种子后点土地播种 · 点作物浇水 · 成熟后点击收获 · 仓库出售 ·
+    走到农场下方的杂货铺按 <b>E</b> 打开商店 · 联机时去邻居农场靠近成熟作物按 <b>E</b> 偷菜 ·
+    解锁草原捕捉动物后，可在牧场手持作物喂食并配对生宝宝
+  </div>
+
+  <main class="main">
+    <div class="farm-wrap">
+      <div class="farm-top">
+        <div class="farm-title" id="farmTitle">🏡 我的农场</div>
+        <button type="button" class="mini-btn" id="backBtn" hidden>↩ 返回</button>
+        <div class="toolbar" id="toolbar"></div>
+      </div>
+      <div class="stage" id="stage">
+        <div id="field" class="field"></div>
+        <div id="yard" class="yard" aria-hidden="true">
+          <i></i><i></i><i class="dirt"></i><i class="dirt"></i><i></i><i></i>
+          <i></i><i></i><i class="dirt"></i><i class="dirt"></i><i></i><i></i>
+        </div>
+        <div id="meadow" class="meadow" hidden></div>
+        <div id="ranch" class="ranch" hidden>
+          <div id="ranchWorld" class="ranch-world"></div>
+        </div>
+        <div class="shop-building hide" id="shopBuilding" title="杂货铺">
+          <span class="sb-awning"></span>
+          <span class="sb-sign">杂货铺</span>
+          <span class="sb-wall">
+            <span class="sb-window">🪟</span>
+            <span class="sb-door">🚪</span>
+            <span class="sb-window">🪟</span>
+          </span>
+        </div>
+        <div id="fx" class="fx"></div>
+        <div id="actor" class="actor">
+          <div class="name" id="actorName"></div>
+          <div class="avatar" id="avatar">🧑‍🌾</div>
+          <div class="shadow"></div>
+          <div class="held-crop" id="heldCrop"></div>
+        </div>
+        <div id="prompt" class="prompt">按 <b>E</b> 偷取</div>
+        <div id="cropBar" class="crop-bar" hidden></div>
+        <div class="dpad" id="dpad">
+          <button type="button" class="up" data-k="w">▲</button>
+          <button type="button" class="left" data-k="a">◀</button>
+          <button type="button" class="act" data-act="1">偷</button>
+          <button type="button" class="right" data-k="d">▶</button>
+          <button type="button" class="down" data-k="s">▼</button>
+        </div>
+        <div id="night" class="night"></div>
+        <div id="toast" class="toast"></div>
+      </div>
+    </div>
+
+    <aside class="side" id="sidePanel" hidden>
+      <div class="side-head">
+        <b>🏪 杂货铺</b>
+        <button type="button" class="side-close" id="panelClose" title="关闭面板">✕</button>
+      </div>
+      <div class="tabs" id="tabs">
+        <button type="button" data-tab="seed" class="on">种子</button>
+        <button type="button" data-tab="tool">工具</button>
+        <button type="button" data-tab="bag">仓库</button>
+        <button type="button" data-tab="ranch">牧场</button>
+        <button type="button" data-tab="net">邻居</button>
+      </div>
+      <div id="panel" class="panel"></div>
+    </aside>
+  </main>
+</div>
+
+<div class="chat-panel" id="chatPanel" hidden>
+  <div class="chat-head"><b>💬 全服聊天</b><button type="button" class="chat-close" id="chatClose">✕</button></div>
+  <div class="chat-list" id="chatList"><div class="chat-empty">还没有人说话</div></div>
+  <div class="chat-foot">
+    <input id="chatInput" maxlength="100" placeholder="说点什么…" autocomplete="off" />
+    <button type="button" id="chatSend">发送</button>
+  </div>
+  <div class="chat-tip" id="chatTip">联机后可以和在线玩家聊天</div>
+</div>
+
+<div class="auth" id="auth">
+  <div class="auth-card">
+    <div class="auth-logo">🌾 小小农场</div>
+    <div class="auth-sub">登录你的账号，农场进度会保存在这台电脑</div>
+    <div class="auth-tabs" id="authTabs">
+      <button type="button" data-auth="login" class="on">登录</button>
+      <button type="button" data-auth="register">注册</button>
+    </div>
+    <form id="authForm" autocomplete="on">
+      <label class="auth-field">用户名
+        <input id="authUser" maxlength="12" autocomplete="username" placeholder="2-12 个字符" />
+      </label>
+      <label class="auth-field">密码
+        <input id="authPass" type="password" maxlength="32" autocomplete="current-password" placeholder="至少 4 位" />
+      </label>
+      <label class="auth-field" id="confirmRow" hidden>确认密码
+        <input id="authPass2" type="password" maxlength="32" autocomplete="new-password" placeholder="再输入一次密码" />
+      </label>
+      <div class="auth-msg" id="authMsg"></div>
+      <button type="submit" class="auth-submit" id="authSubmit">登录</button>
+    </form>
+    <div class="auth-mode" id="authMode">正在检测服务器…</div>
+    <div class="auth-hint">连接本地服务器时账号保存在服务器，换浏览器也能登录；离线打开时仅保存在本机浏览器</div>
+    <div class="auth-contact">联系管理员 QQ：2531451577</div>
+  </div>
+</div>
+
+<div class="auth hide" id="admin">
+  <div class="auth-card admin-card">
+    <div class="auth-logo">🛡 管理后台</div>
+    <div class="auth-sub">输入管理员密钥以维护服务器</div>
+
+    <div id="adminLogin">
+      <label class="auth-field">管理员密钥
+        <input id="adminKey" type="password" autocomplete="off" placeholder="请输入管理员密钥" />
+      </label>
+      <div class="auth-msg" id="adminMsg"></div>
+      <button type="button" class="auth-submit" id="adminLoginBtn">验证</button>
+      <div class="auth-hint">密钥仅保留在本次会话中，刷新页面后需重新验证</div>
+    </div>
+
+    <div id="adminPanel" hidden>
+      <div class="admin-head">
+        <b id="adminName">🛡 管理员</b>
+        <button type="button" class="mini-btn" id="adminLogout">退出管理</button>
+      </div>
+      <label class="auth-field">全服公告
+        <textarea id="adminAnnounce" maxlength="200" rows="3" placeholder="输入公告内容，最多 200 字"></textarea>
+      </label>
+      <div class="admin-row">
+        <button type="button" class="mini-btn" id="adminPublish">发布</button>
+        <button type="button" class="mini-btn" id="adminClear">清除</button>
+        <button type="button" class="mini-btn grow" id="adminRefresh">刷新玩家</button>
+      </div>
+      <div class="auth-msg" id="adminMsg2"></div>
+      <div class="admin-list" id="adminList"></div>
+    </div>
+
+    <button type="button" class="mini-btn admin-foot" id="adminClose">返回游戏</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= 配置 ================= */
+  const COLS = 6;
+  const ROWS = 4;
+  const START_UNLOCKED = 8;
+  const DAY_LEN = 90;          // 一天 90 秒
+  const SPEED = 3.2;           // 角色移动速度（格/秒）
+
+  const CROP_ORDER = ['wheat', 'carrot', 'strawberry', 'corn', 'tomato', 'pumpkin', 'watermelon', 'star'];
+  const CROPS = {
+    wheat:      { name: '小麦',   icon: '🌾', stages: ['🌱', '🌿', '🌼', '🌾'], seed: 10,  sell: 24,  grow: 14, water: 8.5 },
+    carrot:     { name: '胡萝卜', icon: '🥕', stages: ['🌱', '🌿', '🌼', '🥕'], seed: 20,  sell: 48,  grow: 20, water: 9   },
+    strawberry: { name: '草莓',   icon: '🍓', stages: ['🌱', '🍃', '🌸', '🍓'], seed: 30,  sell: 72,  grow: 23, water: 9.2 },
+    corn:       { name: '玉米',   icon: '🌽', stages: ['🌱', '🌿', '🌼', '🌽'], seed: 40,  sell: 100, grow: 27, water: 9.5 },
+    tomato:     { name: '番茄',   icon: '🍅', stages: ['🌱', '🍃', '🌸', '🍅'], seed: 55,  sell: 140, grow: 31, water: 10  },
+    pumpkin:    { name: '南瓜',   icon: '🎃', stages: ['🌱', '🌿', '🌻', '🎃'], seed: 75,  sell: 200, grow: 36, water: 10  },
+    watermelon: { name: '西瓜',   icon: '🍉', stages: ['🌱', '🍃', '🌼', '🍉'], seed: 110, sell: 310, grow: 44, water: 10.5 },
+    star:       { name: '星尘果', icon: '🌟', stages: ['🌱', '🍀', '💫', '🌟'], seed: 180, sell: 560, grow: 55, water: 11  }
+  };
+
+  const TOOL_KINDS = ['hoe', 'can', 'sickle'];
+  const TOOL_DEFS = {
+    hoe: {
+      name: '锄头', icon: '⛏️', stat: '收获产量',
+      items: [
+        { n: '木锄',     icon: '🪵', price: 0,    yield: 0 },
+        { n: '铁锄',     icon: '⛏️', price: 100,  yield: 1 },
+        { n: '金锄',     icon: '🏅', price: 380,  yield: 2 },
+        { n: '钻石锄',   icon: '💎', price: 1200, yield: 3 },
+        { n: '等离子锄', icon: '🛸', price: 3600, yield: 5 }
+      ]
+    },
+    can: {
+      name: '水壶', icon: '💧', stat: '生长速度',
+      items: [
+        { n: '陶水壶',   icon: '🪣', price: 0,    speed: 1 },
+        { n: '铜水壶',   icon: '🚿', price: 120,  speed: 1.2 },
+        { n: '高压水壶', icon: '💧', price: 450,  speed: 1.45 },
+        { n: '水晶水壶', icon: '🌊', price: 1500, speed: 1.7 },
+        { n: '量子水壶', icon: '🧪', price: 4200, speed: 2.1 }
+      ]
+    },
+    sickle: {
+      name: '收割工具', icon: '✂️', stat: '暴击收获',
+      items: [
+        { n: '石镰',   icon: '🔪', price: 0,    crit: 0 },
+        { n: '铁镰',   icon: '🗡️', price: 150,  crit: 0.12 },
+        { n: '金镰',   icon: '⚔️', price: 550,  crit: 0.25 },
+        { n: '月牙镰', icon: '🔱', price: 1800, crit: 0.4 },
+        { n: '光刃镰', icon: '⚡', price: 4800, crit: 0.6 }
+      ]
+    }
+  };
+
+  /* ================= 草原 / 牧场配置 ================= */
+  const MEADOW_COST = 10000;
+  const ANIMAL_CAP = 12;
+  const BREED_MS = 60000;      // 成年动物喂食后的繁育窗口
+  const WILD_MIN = 5;
+  const WILD_MAX = 8;
+  const CATCH_DIST = 1.15;     // 与偷菜一致的交互距离
+  const FEED_DIST = 1.2;       // 牧场喂食距离（格）
+  const RANCH_W = 24;          // 牧场世界宽度（格）
+  const RANCH_H = 16;          // 牧场世界高度（格）
+  const FARM_H = ROWS + 2;     // 农场世界高度：地块 4 行 + 杂货铺小院 2 行
+  const SHOP_W = 2;            // 杂货铺宽（格）
+  const SHOP_H = 1.7;          // 杂货铺高（格）
+  const SHOP_X = 2;            // 杂货铺左边缘（格）
+  const SHOP_Y = ROWS + 0.15;  // 杂货铺上边缘（格，紧贴地块下方）
+  const SHOP_BOTTOM = SHOP_Y + SHOP_H;
+  const SHOP_DOOR_X = SHOP_X + SHOP_W / 2;   // 门中心（格）
+  const SHOP_DOOR_Y = SHOP_BOTTOM;           // 门口地面线（格）
+
+  const ANIMAL_ORDER = ['rabbit', 'chicken', 'sheep', 'pig', 'cow'];
+  const ANIMALS = {
+    rabbit:  { name: '兔', adult: '🐰', baby: '🐇', rarity: 'common',   price: 260, flavor: '爱吃胡萝卜的小家伙' },
+    chicken: { name: '鸡', adult: '🐔', baby: '🐤', rarity: 'common',   price: 180, flavor: '清晨打鸣的小闹钟' },
+    sheep:   { name: '羊', adult: '🐑', baby: '🐏', rarity: 'uncommon', price: 420, flavor: '毛茸茸的一团云' },
+    pig:     { name: '猪', adult: '🐖', baby: '🐷', rarity: 'uncommon', price: 520, flavor: '拱土找食的吃货' },
+    cow:     { name: '牛', adult: '🐄', baby: '🐮', rarity: 'rare',     price: 880, flavor: '草原上的温柔巨兽' }
+  };
+  const RARITY = {
+    common:   { name: '常见', mul: 1 },
+    uncommon: { name: '少见', mul: 0.82 },
+    rare:     { name: '稀有', mul: 0.62 }
+  };
+  const TRAP_ORDER = ['wood', 'iron', 'gold'];
+  const TRAPS = {
+    wood: { name: '木制陷阱', icon: '🪤', price: 200,  rate: 0.45 },
+    iron: { name: '铁制陷阱', icon: '⚙️', price: 800,  rate: 0.7 },
+    gold: { name: '金制陷阱', icon: '🥇', price: 3000, rate: 0.9 }
+  };
+  // 每种作物喂给幼崽的成长点数（越稀有长得越多）
+  const CROP_FEED = { wheat: 10, carrot: 14, strawberry: 18, corn: 23, tomato: 28, pumpkin: 35, watermelon: 44, star: 55 };
+
+  /* ================= 状态 ================= */
+  function randomName() {
+    return '农夫' + String(100 + Math.floor(Math.random() * 900));
+  }
+
+  function newState() {
+    const seeds = {};
+    const bag = {};
+    CROP_ORDER.forEach(function (id) { seeds[id] = 0; bag[id] = 0; });
+    seeds.wheat = 2;
+    return {
+      coins: 50,
+      day: 1,
+      dayT: 0,
+      unlocked: START_UNLOCKED,
+      hand: 'wheat',
+      seeds: seeds,
+      bag: bag,
+      plots: Array.from({ length: COLS * ROWS }, function () {
+        return { state: 'wild', crop: null, grow: 0, water: 0 };
+      }),
+      tools: { hoe: 0, can: 0, sickle: 0 },
+      owned: {
+        hoe: [true, false, false, false, false],
+        can: [true, false, false, false, false],
+        sickle: [true, false, false, false, false]
+      },
+      name: randomName(),
+      muted: false,
+      harvests: 0,
+      steals: 0,
+      meadowUnlocked: false,
+      animals: [],
+      animalSeq: 0,
+      traps: { wood: 0, iron: 0, gold: 0 },
+      trapSel: 'wood',
+      feedSel: 'wheat',
+      savedAt: 0
+    };
+  }
+
+  /* ================= DOM ================= */
+  const $ = function (id) { return document.getElementById(id); };
+  const coinsEl = $('coins');
+  const dayEl = $('day');
+  const dayFillEl = $('dayfill');
+  const fieldEl = $('field');
+  const fxEl = $('fx');
+  const stageEl = $('stage');
+  const actorEl = $('actor');
+  const avatarEl = $('avatar');
+  const actorNameEl = $('actorName');
+  const promptEl = $('prompt');
+  const nightEl = $('night');
+  const toastEl = $('toast');
+  const panelEl = $('panel');
+  const tabsEl = $('tabs');
+  const muteBtn = $('mute');
+  const resetBtn = $('reset');
+  const netPill = $('netPill');
+  const netText = $('netText');
+  const farmTitleEl = $('farmTitle');
+  const backBtn = $('backBtn');
+  const toolbarEl = $('toolbar');
+  const dpadEl = $('dpad');
+  const authEl = $('auth');
+  const authForm = $('authForm');
+  const authTabs = $('authTabs');
+  const authUser = $('authUser');
+  const authPass = $('authPass');
+  const authPass2 = $('authPass2');
+  const confirmRow = $('confirmRow');
+  const authMsg = $('authMsg');
+  const authModeEl = $('authMode');
+  const authSubmit = $('authSubmit');
+  const userNameEl = $('userName');
+  const logoutBtn = $('logout');
+  const chatBtn = $('chatBtn');
+  const chatBadge = $('chatBadge');
+  const chatPanel = $('chatPanel');
+  const chatListEl = $('chatList');
+  const chatInput = $('chatInput');
+  const chatSendBtn = $('chatSend');
+  const chatCloseBtn = $('chatClose');
+  const chatTip = $('chatTip');
+  const adminBtn = $('adminBtn');
+  const adminEl = $('admin');
+  const adminLoginEl = $('adminLogin');
+  const adminPanelEl = $('adminPanel');
+  const adminKey = $('adminKey');
+  const adminMsg = $('adminMsg');
+  const adminMsg2 = $('adminMsg2');
+  const adminAnnounceEl = $('adminAnnounce');
+  const adminNameEl = $('adminName');
+  const adminListEl = $('adminList');
+  const noticeEl = $('notice');
+  const noticeTextEl = $('noticeText');
+  const sceneSwitch = $('sceneSwitch');
+  const meadowEl = $('meadow');
+  const ranchEl = $('ranch');
+  const ranchWorldEl = $('ranchWorld');
+  const shopBuilding = $('shopBuilding');
+  const cropBarEl = $('cropBar');
+  const heldCropEl = $('heldCrop');
+  const sideEl = $('sidePanel');
+  const panelCloseBtn = $('panelClose');
+
+  let state = null;
+  const tiles = [];
+  let activeTab = 'seed';
+  let viewId = null;        // 正在拜访的玩家 id
+  let remoteFarm = null;    // 对方农场快照
+  let stealTarget = -1;
+  let stealCd = 0;
+  let scene = 'farm';       // farm | meadow | ranch
+  let captureTarget = null;
+  let feedTarget = null;
+  let shopNear = false;
+  let heldCrop = null;
+  let fullToastAt = 0;
+  let uiTimer = 0;
+  let panelHold = false;
+  let wildSeq = 0;
+  const wild = { list: [], spawnT: 0 };
+  const ranchSprites = {};
+  const scenePos = {
+    farm: { x: 2.5, y: 1.5 },
+    meadow: { x: 2.5, y: 1.5 },
+    ranch: { x: RANCH_W / 2, y: RANCH_H / 2 }
+  };
+
+  /* ================= 账号 ================= */
+  const ACCOUNTS_KEY = 'mini-farm-accounts-v2';
+  const SAVE_PREFIX = 'mini-farm-save-v2::';
+  const LEGACY_SAVE_KEY = 'mini-farm-v2';
+  let sessionUser = null;
+  let authMode = 'login';
+  const CHAT = { open: false, msgs: [], lastSeq: 0, unread: 0 };
+
+  const player = { x: 2.5, y: 1.5, dir: 1, moving: false };
+  const keys = { w: false, a: false, s: false, d: false };
+
+  /* ================= 账号与存档 ================= */
+  function loadAccounts() {
+    try {
+      const raw = localStorage.getItem(ACCOUNTS_KEY);
+      const obj = raw ? JSON.parse(raw) : {};
+      return obj && typeof obj === 'object' ? obj : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function storeAccounts(accounts) {
+    try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); } catch (e) { /* 忽略 */ }
+  }
+
+  function findAccount(accounts, name) {
+    const lower = name.toLowerCase();
+    const keys = Object.keys(accounts);
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i].toLowerCase() === lower) {
+        return { name: keys[i], salt: accounts[keys[i]].salt, hash: accounts[keys[i]].hash };
+      }
+    }
+    return null;
+  }
+
+  function randomSalt() {
+    try {
+      const arr = new Uint8Array(16);
+      crypto.getRandomValues(arr);
+      let s = '';
+      for (let i = 0; i < arr.length; i++) s += arr[i].toString(16).padStart(2, '0');
+      return s;
+    } catch (e) {
+      return Math.random().toString(16).slice(2) + Date.now().toString(16);
+    }
+  }
+
+  async function hashPassword(password, salt) {
+    const text = salt + ':' + password;
+    try {
+      if (window.crypto && crypto.subtle && crypto.subtle.digest) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        const bytes = new Uint8Array(buf);
+        let hex = '';
+        for (let i = 0; i < bytes.length; i++) hex += bytes[i].toString(16).padStart(2, '0');
+        return hex;
+      }
+    } catch (e) { /* 退回到简单散列 */ }
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return 'fnv1a-' + (h >>> 0).toString(16) + '-' + text.length;
+  }
+
+  function loadGame(name) {
+    try {
+      const raw = localStorage.getItem(SAVE_PREFIX + name);
+      if (!raw) return null;
+      const s = JSON.parse(raw);
+      if (!s || !Array.isArray(s.plots) || s.plots.length !== COLS * ROWS) return null;
+      const base = newState();
+      Object.assign(base, s);
+      base.seeds = {};
+      base.bag = {};
+      CROP_ORDER.forEach(function (id) {
+        base.seeds[id] = (s.seeds && isFinite(s.seeds[id])) ? Math.max(0, Math.floor(+s.seeds[id])) : 0;
+        base.bag[id] = (s.bag && isFinite(s.bag[id])) ? Math.max(0, Math.floor(+s.bag[id])) : 0;
+      });
+      base.plots = s.plots.map(function (p) {
+        const crop = p && CROPS[p.crop] ? p.crop : null;
+        return {
+          state: p && (p.state === 'soil' || p.state === 'plant') ? p.state : 'wild',
+          crop: p && p.state === 'plant' ? crop : null,
+          grow: Math.max(0, Math.min(1, +p.grow || 0)),
+          water: Math.max(0, Math.min(1, +p.water || 0))
+        };
+      });
+      base.unlocked = Math.max(START_UNLOCKED, Math.min(COLS * ROWS, +s.unlocked || START_UNLOCKED));
+      if (!CROPS[base.hand]) base.hand = 'wheat';
+      base.coins = Math.max(0, +s.coins || 0);
+      base.day = Math.max(1, +s.day || 1);
+      base.dayT = Math.max(0, Math.min(DAY_LEN - 0.01, +s.dayT || 0));
+      base.harvests = Math.max(0, Math.floor(+s.harvests || 0));
+      base.steals = Math.max(0, Math.floor(+s.steals || 0));
+      base.muted = !!s.muted;
+      base.name = (typeof s.name === 'string' && s.name.trim()) ? s.name.trim().slice(0, 10) : randomName();
+
+      base.owned = {};
+      base.tools = {};
+      TOOL_KINDS.forEach(function (kind) {
+        const raw = (s.owned && Array.isArray(s.owned[kind])) ? s.owned[kind] : [];
+        const arr = [];
+        for (let i = 0; i < 5; i++) arr.push(!!raw[i]);
+        arr[0] = true;
+        base.owned[kind] = arr;
+        const lvl = s.tools ? Math.floor(+s.tools[kind] || 0) : 0;
+        base.tools[kind] = (lvl >= 0 && lvl < 5 && arr[lvl]) ? lvl : 0;
+      });
+
+      // 草原 / 牧场（旧存档缺失时使用默认值）
+      base.meadowUnlocked = !!s.meadowUnlocked;
+      base.traps = {};
+      TRAP_ORDER.forEach(function (id) {
+        base.traps[id] = Math.max(0, Math.floor(+(s.traps && s.traps[id]) || 0));
+      });
+      base.trapSel = TRAPS[s.trapSel] ? s.trapSel : 'wood';
+      base.feedSel = CROPS[s.feedSel] ? s.feedSel : 'wheat';
+      base.animals = [];
+      base.animalSeq = 0;
+      const rawAnimals = Array.isArray(s.animals) ? s.animals.slice(0, ANIMAL_CAP) : [];
+      rawAnimals.forEach(function (a) {
+        if (!a || !ANIMALS[a.sp]) return;
+        const baby = !!a.baby && !(a.grow >= 100);
+        base.animalSeq += 1;
+        const pos = normalizeRanchPos(a.x, a.y, base.animalSeq - 1);
+        // 旧存档中的怀孕相关字段不再读取，配对后改为即时出生
+        base.animals.push({
+          id: base.animalSeq,
+          sp: a.sp,
+          baby: baby,
+          grow: baby ? Math.max(0, Math.min(99, +a.grow || 0)) : 100,
+          breedUntil: Math.max(0, +a.breedUntil || 0),
+          x: pos.x,
+          y: pos.y
+        });
+      });
+      return base;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function save() {
+    if (!sessionUser || !state) return;
+    state.savedAt = Date.now();
+    try { localStorage.setItem(SAVE_PREFIX + sessionUser, JSON.stringify(state)); } catch (e) { /* 忽略 */ }
+    if (NET && NET.token) NET.pushSave();
+  }
+
+  /* ================= 音效 ================= */
+  let actx = null;
+  function sfx(type) {
+    if (state.muted) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      const now = actx.currentTime;
+      const play = function (freq, dur, wave, vol, slide, delay) {
+        const t0 = now + (delay || 0);
+        const osc = actx.createOscillator();
+        const gain = actx.createGain();
+        osc.type = wave || 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t0 + dur);
+        gain.gain.setValueAtTime(vol || 0.05, t0);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(actx.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.03);
+      };
+      switch (type) {
+        case 'till':    play(150, 0.12, 'triangle', 0.09, 85, 0); break;
+        case 'plant':   play(520, 0.08, 'sine', 0.06, 720, 0); break;
+        case 'water':   play(760, 0.1, 'sine', 0.05, 1150, 0); break;
+        case 'harvest': play(700, 0.08, 'triangle', 0.06, 900, 0); play(1060, 0.1, 'triangle', 0.05, 1250, 0.07); break;
+        case 'buy':     play(520, 0.06, 'square', 0.04, 660, 0); break;
+        case 'sell':    play(880, 0.07, 'sine', 0.05, 1180, 0); play(1320, 0.09, 'sine', 0.04, 1320, 0.06); break;
+        case 'unlock':  play(420, 0.1, 'triangle', 0.06, 840, 0); play(840, 0.12, 'triangle', 0.05, 1120, 0.09); break;
+        case 'steal':   play(620, 0.08, 'sine', 0.05, 420, 0); play(420, 0.12, 'triangle', 0.05, 300, 0.08); break;
+        case 'err':     play(180, 0.13, 'sawtooth', 0.05, 120, 0); break;
+        default:        play(600, 0.04, 'sine', 0.03, 600, 0); break;
+      }
+    } catch (e) { /* 忽略音频错误 */ }
+  }
+
+  /* ================= 工具函数 ================= */
+  let toastTimer = 0;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
+  }
+
+  function floatText(el, text) {
+    const r = el.getBoundingClientRect();
+    const f = fxEl.getBoundingClientRect();
+    const s = document.createElement('span');
+    s.className = 'float';
+    s.textContent = text;
+    s.style.left = (r.left - f.left + r.width / 2) + 'px';
+    s.style.top = (r.top - f.top + r.height / 2) + 'px';
+    fxEl.appendChild(s);
+    setTimeout(function () { s.remove(); }, 900);
+  }
+
+  function shake(el) {
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+    setTimeout(function () { el.classList.remove('shake'); }, 320);
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+    });
+  }
+
+  function toolOf(kind) {
+    const lvl = Math.max(0, Math.min(4, state.tools[kind] | 0));
+    return TOOL_DEFS[kind].items[lvl];
+  }
+
+  function toolLevel(kind) { return Math.max(0, Math.min(4, state.tools[kind] | 0)); }
+
+  function unlockCost() {
+    return 30 + Math.max(0, state.unlocked - START_UNLOCKED) * 16;
+  }
+
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+  /* ================= 牧场逻辑（纯函数，便于测试） ================= */
+  function applyFeed(a, cropId, now) {
+    const gain = CROP_FEED[cropId] || 0;
+    if (!a || !gain) return { ok: false, gain: 0, adult: false, bred: false };
+    if (a.baby) {
+      a.grow = Math.min(100, Math.max(0, +a.grow || 0) + gain);
+      if (a.grow >= 100) {
+        a.grow = 100;
+        a.baby = false;
+        return { ok: true, gain: gain, adult: true, bred: false };
+      }
+      return { ok: true, gain: gain, adult: false, bred: false };
+    }
+    a.breedUntil = (now || Date.now()) + BREED_MS;
+    return { ok: true, gain: gain, adult: false, bred: true };
+  }
+
+  function defaultRanchPos(index) {
+    const i = Math.max(0, index | 0);
+    return {
+      x: 2.4 + (i % 4) * 5.6,
+      y: 2.2 + Math.floor(i / 4) * 3.6
+    };
+  }
+
+  function normalizeRanchPos(x, y, index) {
+    const base = defaultRanchPos(index);
+    const px = isFinite(+x) ? +x : base.x;
+    const py = isFinite(+y) ? +y : base.y;
+    return {
+      x: clamp(px, 0.4, RANCH_W - 0.8),
+      y: clamp(py, 0.4, RANCH_H - 0.8)
+    };
+  }
+
+  // 两只处于繁育窗口的成年动物：立即生下一只幼崽，并重置双亲窗口
+  function pairTick(list, now, max, mkBaby) {
+    const ev = { born: null, full: false };
+    if (!Array.isArray(list)) return ev;
+    const ready = [];
+    for (let i = 0; i < list.length && ready.length < 2; i++) {
+      const a = list[i];
+      if (a && !a.baby && a.breedUntil > now) ready.push(a);
+    }
+    if (ready.length < 2) return ev;
+    if (list.length >= max) {
+      ev.full = true;
+      return ev;
+    }
+    const p1 = ready[0];
+    const p2 = ready[1];
+    const pos1 = normalizeRanchPos(p1.x, p1.y, list.indexOf(p1));
+    const pos2 = normalizeRanchPos(p2.x, p2.y, list.indexOf(p2));
+    const mid = normalizeRanchPos((pos1.x + pos2.x) / 2, (pos1.y + pos2.y) / 2, 0);
+    const baby = mkBaby(p2.sp);
+    baby.x = mid.x;
+    baby.y = mid.y;
+    baby.baby = true;
+    baby.grow = 0;
+    list.push(baby);
+    p1.breedUntil = 0;
+    p2.breedUntil = 0;
+    ev.born = p2.sp;
+    return ev;
+  }
+
+  /* ================= 联机 ================= */
+  const NET = {
+    id: null,
+    online: false,
+    players: [],
+    busy: false,
+    token: null,
+    lastPushAt: 0,
+    lastPushBody: '',
+    saveRev: 0,
+
+    apiPost: async function (path, payload, timeoutMs) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || 5000);
+        const res = await fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        const data = await res.json().catch(function () { return null; });
+        return data || { ok: false, code: 'BAD_RESPONSE', msg: '服务器返回异常' };
+      } catch (e) {
+        return { ok: false, code: 'NETWORK', msg: '服务器没有响应' };
+      }
+    },
+
+    ping: async function () {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(function () { ctrl.abort(); }, 1800);
+        const res = await fetch('/api/ping', { signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!res.ok) return false;
+        const data = await res.json().catch(function () { return null; });
+        return !!(data && data.ok === true);
+      } catch (e) {
+        return false;
+      }
+    },
+
+    authRegister: function (username, password) {
+      return this.apiPost('/api/auth/register', { username: username, password: password });
+    },
+
+    authLogin: function (username, password) {
+      return this.apiPost('/api/auth/login', { username: username, password: password });
+    },
+
+    pushSave: function () {
+      if (!this.token || !state) return;
+      const body = JSON.stringify({
+        token: this.token,
+        save: state
+      });
+      if (body === this.lastPushBody) return;
+      const t = Date.now();
+      if (t - this.lastPushAt < 2000) return;
+      this.lastPushAt = t;
+      this.lastPushBody = body;
+      fetch('/api/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: body
+      }).then(function (res) {
+        return res.json().catch(function () { return null; });
+      }).then(function (data) {
+        if (data && data.code === 'BANNED') handleBanned();
+      }).catch(function () { /* 离线时忽略，本地存档仍在 */ });
+    },
+
+    payload: function () {
+      return {
+        id: this.id,
+        name: state.name,
+        x: +player.x.toFixed(2),
+        y: +player.y.toFixed(2),
+        view: viewId,
+        unlocked: state.unlocked,
+        day: state.day,
+        harvests: state.harvests,
+        farm: state.plots.map(function (p) {
+          return { s: p.state, c: p.crop, g: +p.grow.toFixed(3), w: +p.water.toFixed(3) };
+        })
+      };
+    },
+
+    tryJoin: async function () {
+      if (this.online) return true;
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(function () { ctrl.abort(); }, 2500);
+        const res = await fetch('/api/join', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: state.name }),
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error('bad');
+        const data = await res.json();
+        if (!data || data.ok !== true) {
+          if (data && data.code === 'BANNED') { handleBanned(); return false; }
+          throw new Error('bad');
+        }
+        this.id = data.id;
+        this.online = true;
+        this.players = [];
+        updateNetPill();
+        if (activeTab === 'net') renderNetList();
+        return true;
+      } catch (e) {
+        this.online = false;
+        this.id = null;
+        updateNetPill();
+        if (activeTab === 'net') renderNetList();
+        return false;
+      }
+    },
+
+    sync: async function () {
+      if (!this.online || this.busy) return;
+      if (!state || !sessionUser) { this.online = false; return; }
+      this.busy = true;
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(function () { ctrl.abort(); }, 2500);
+        const res = await fetch('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(this.payload()),
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error('bad');
+        const data = await res.json();
+        if (data && data.code === 'BANNED') { handleBanned(); return; }
+        this.players = data.players || [];
+        handleNotices(data.notices || []);
+        applyChat(data.chat || []);
+        if (Object.prototype.hasOwnProperty.call(data, 'announcement')) {
+          applyAnnouncement(data.announcement);
+        }
+        if (typeof data.saveRev === 'number' && data.saveRev !== this.saveRev) {
+          await this.applyAdminSave(data.saveRev);
+        }
+        updateNetPill();
+        syncChatTip();
+        if (activeTab === 'net') renderNetList();
+      } catch (e) {
+        this.online = false;
+        this.id = null;
+        updateNetPill();
+        if (activeTab === 'net') renderNetList();
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    applyAdminSave: async function (rev) {
+      if (!this.token || !sessionUser) return;
+      const res = await this.apiPost('/api/save/fetch', { token: this.token }, 5000);
+      if (!res || !res.ok || !res.save) {
+        if (res && res.code === 'BANNED') handleBanned();
+        return;
+      }
+      const keepMuted = state ? !!state.muted : false;
+      try { localStorage.setItem(SAVE_PREFIX + sessionUser, JSON.stringify(res.save)); } catch (e) { /* 忽略 */ }
+      const loaded = loadGame(sessionUser);
+      this.saveRev = Number(rev) || 0;
+      if (!loaded) return;
+      loaded.muted = keepMuted;
+      loaded.name = sessionUser;
+      state = loaded;
+      if ((scene === 'meadow' && !state.meadowUnlocked) || (scene === 'ranch' && !state.animals.length)) resetSceneRuntime();
+      updateFarmHeader();
+      // 本地已写入，避免立即把同一份数据推回服务器
+      this.lastPushAt = Date.now();
+      this.lastPushBody = '';
+      tiles.forEach(function (t) { t.sig = ''; });
+      muteBtn.textContent = state.muted ? '🔇' : '🔊';
+      renderToolbar();
+      renderPanels();
+      toast('管理员更新了你的农场数据');
+    },
+
+    steal: async function (plot) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(function () { ctrl.abort(); }, 2500);
+        const res = await fetch('/api/steal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: this.id,
+            target: viewId,
+            plot: plot,
+            x: +player.x.toFixed(2),
+            y: +player.y.toFixed(2)
+          }),
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        const data = await res.json().catch(function () { return null; });
+        if (!data) return { ok: false, msg: '服务器没有响应' };
+        return data;
+      } catch (e) {
+        return { ok: false, msg: '网络异常' };
+      }
+    }
+  };
+
+  function updateNetPill() {
+    netPill.classList.toggle('on', NET.online);
+    netText.textContent = NET.online ? ('联机 ' + NET.players.length) : '单机';
+  }
+
+  function handleNotices(list) {
+    if (!state) return;
+    for (let i = 0; i < list.length; i++) {
+      const n = list[i];
+      if (n && n.t === 'stolen') {
+        const c = CROPS[n.crop];
+        toast('😠 ' + (n.by || '有人') + ' 偷走了你 1 个' + (c ? c.name : '作物'));
+        sfx('err');
+        const p = state.plots[n.plot];
+        if (p && p.state === 'plant' && p.crop === n.crop && p.grow >= 1) {
+          p.state = 'soil';
+          p.crop = null;
+          p.grow = 0;
+          p.water = 0;
+        }
+      }
+    }
+  }
+
+  /* ================= 公告 / 管理后台 ================= */
+  const ADMIN = { token: null };
+  let lastAnnText = null;
+  let bannedHandled = false;
+
+  function applyAnnouncement(ann) {
+    const text = (ann && typeof ann.text === 'string') ? ann.text.slice(0, 200) : '';
+    if (text === lastAnnText) return;
+    lastAnnText = text;
+    if (text) {
+      noticeTextEl.textContent = text;
+      noticeEl.hidden = false;
+    } else {
+      noticeEl.hidden = true;
+    }
+  }
+
+  function adminErrorText(res) {
+    const code = res && res.code;
+    if (code === 'NO_ADMIN') return '管理员功能未启用（服务器缺少 admin.json）';
+    if (code === 'BAD_ADMIN_KEY') return '管理员密钥不正确';
+    if (code === 'BAD_TOKEN') return '管理员登录已过期，请重新验证';
+    if (code === 'NO_USER') return '找不到该玩家';
+    if (code === 'INVALID') return '参数不正确';
+    if (code === 'UNKNOWN_ACTION') return '未知操作';
+    if (code === 'NETWORK') return '服务器没有响应';
+    return (res && res.msg) || '操作失败';
+  }
+
+  function resetAdminToLogin(message) {
+    ADMIN.token = null;
+    adminPanelEl.hidden = true;
+    adminLoginEl.hidden = false;
+    adminKey.value = '';
+    adminMsg.textContent = message || '';
+  }
+
+  function openAdmin() {
+    adminEl.classList.remove('hide');
+    adminMsg2.textContent = '';
+    if (ADMIN.token) {
+      adminLoginEl.hidden = true;
+      adminPanelEl.hidden = false;
+      adminMsg.textContent = '';
+      refreshAdminState();
+    } else {
+      resetAdminToLogin('');
+      setTimeout(function () { adminKey.focus(); }, 60);
+    }
+  }
+
+  function closeAdmin() { adminEl.classList.add('hide'); }
+
+  async function adminLogin() {
+    const key = adminKey.value;
+    if (!key) { adminMsg.textContent = '请输入管理员密钥'; return; }
+    adminMsg.textContent = '验证中…';
+    const res = await NET.apiPost('/api/admin/login', { password: key }, 8000);
+    if (!res.ok) { adminMsg.textContent = adminErrorText(res); return; }
+    ADMIN.token = res.token;
+    adminKey.value = '';
+    adminMsg.textContent = '';
+    adminLoginEl.hidden = true;
+    adminPanelEl.hidden = false;
+    refreshAdminState();
+  }
+
+  async function refreshAdminState() {
+    if (!ADMIN.token) return;
+    adminMsg2.textContent = '加载中…';
+    const res = await NET.apiPost('/api/admin/state', { token: ADMIN.token }, 8000);
+    if (!res.ok) {
+      if (res.code === 'BAD_TOKEN' || res.code === 'NO_ADMIN') resetAdminToLogin(adminErrorText(res));
+      else adminMsg2.textContent = adminErrorText(res);
+      return;
+    }
+    adminMsg2.textContent = '';
+    adminNameEl.textContent = '🛡 ' + (res.adminName || '管理员');
+    adminAnnounceEl.value = (res.announcement && res.announcement.text) ? res.announcement.text : '';
+    applyAnnouncement(res.announcement || null);
+    renderAdminPlayers(res.players || []);
+  }
+
+  function renderAdminPlayers(list) {
+    if (!list.length) {
+      adminListEl.innerHTML = '<div class="empty">服务器上还没有任何账号</div>';
+      return;
+    }
+    adminListEl.innerHTML = list.map(function (p) {
+      const name = escapeHtml(p.name);
+      const options = CROP_ORDER.map(function (id) {
+        return '<option value="' + id + '">' + CROPS[id].icon + ' ' + CROPS[id].name + '</option>';
+      }).join('');
+      const seeds = CROP_ORDER.filter(function (id) {
+        return p.seeds && p.seeds[id] > 0;
+      }).map(function (id) {
+        return CROPS[id].icon + p.seeds[id];
+      }).join(' ') || '无';
+      const harvest = CROP_ORDER.filter(function (id) {
+        return p.harvest && p.harvest[id] > 0;
+      }).map(function (id) {
+        return CROPS[id].icon + p.harvest[id];
+      }).join(' ') || '无';
+      return (
+        '<div class="admin-player">' +
+          '<div class="ap-head">' +
+            '<span class="ap-name">' + name + '</span>' +
+            '<span>💰 ' + (p.coins | 0) + '</span>' +
+            '<span class="ap-tag' + (p.online ? ' on' : '') + '">' + (p.online ? '在线' : '离线') + '</span>' +
+            (p.banned ? '<span class="ap-tag ban">已封禁</span>' : '') +
+          '</div>' +
+          '<div class="ap-sub">种子：' + seeds + ' ｜ 果实：' + harvest + '</div>' +
+          '<div class="ap-controls">' +
+            '<input type="number" min="0" max="9999999" value="' + (p.coins | 0) + '" data-coins="1" />' +
+            '<button type="button" data-act="set_coins" data-target="' + name + '">设为金币</button>' +
+          '</div>' +
+          '<div class="ap-controls">' +
+            '<select data-crop="1">' + options + '</select>' +
+            '<input type="number" min="1" max="999" value="10" data-amt="1" />' +
+            '<button type="button" data-act="add_seeds" data-target="' + name + '">加种子</button>' +
+            '<button type="button" data-act="add_harvest" data-target="' + name + '">加果实</button>' +
+          '</div>' +
+          '<div class="ap-controls">' +
+            '<button type="button" class="' + (p.banned ? '' : 'warn') + '" data-act="' +
+              (p.banned ? 'unban' : 'ban') + '" data-target="' + name + '">' +
+              (p.banned ? '解封' : '封禁') + '</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  async function runAdminAction(action, btn) {
+    if (!ADMIN.token) return;
+    const row = btn.closest('.admin-player');
+    const payload = { token: ADMIN.token, action: action, target: btn.dataset.target || '' };
+    if (action === 'set_coins') {
+      payload.amount = parseInt(row.querySelector('input[data-coins]').value, 10);
+      if (!isFinite(payload.amount)) { adminMsg2.textContent = '请输入有效金币数'; return; }
+    } else if (action === 'add_seeds' || action === 'add_harvest') {
+      payload.crop = row.querySelector('select[data-crop]').value;
+      payload.amount = parseInt(row.querySelector('input[data-amt]').value, 10);
+      if (!isFinite(payload.amount)) { adminMsg2.textContent = '请输入有效数量'; return; }
+    }
+    adminMsg2.textContent = '处理中…';
+    const res = await NET.apiPost('/api/admin/action', payload, 8000);
+    if (!res.ok) {
+      if (res.code === 'BAD_TOKEN') resetAdminToLogin(adminErrorText(res));
+      else adminMsg2.textContent = adminErrorText(res);
+      return;
+    }
+    adminMsg2.textContent = '已执行：' + action;
+    refreshAdminState();
+  }
+
+  async function publishAnnouncement(clear) {
+    if (!ADMIN.token) return;
+    const text = clear ? '' : adminAnnounceEl.value.slice(0, 200);
+    adminMsg2.textContent = '发布中…';
+    const res = await NET.apiPost('/api/admin/action', {
+      token: ADMIN.token, action: 'announce', text: text
+    }, 8000);
+    if (!res.ok) {
+      if (res.code === 'BAD_TOKEN') resetAdminToLogin(adminErrorText(res));
+      else adminMsg2.textContent = adminErrorText(res);
+      return;
+    }
+    applyAnnouncement(res.announcement || null);
+    if (clear) adminAnnounceEl.value = '';
+    adminMsg2.textContent = clear ? '公告已清除' : '公告已发布';
+    refreshAdminState();
+  }
+
+  function handleBanned() {
+    if (bannedHandled) return;
+    bannedHandled = true;
+    NET.online = false;
+    NET.id = null;
+    NET.players = [];
+    NET.token = null;
+    NET.busy = false;
+    NET.saveRev = 0;
+    NET.lastPushBody = '';
+    NET.lastPushAt = 0;
+    state = null;
+    sessionUser = null;
+    viewId = null;
+    remoteFarm = null;
+    stealTarget = -1;
+    resetSceneRuntime();
+    closeSide();
+    promptEl.classList.remove('show');
+    toggleChat(false);
+    updateNetPill();
+    userNameEl.textContent = '未登录';
+    setAuthMode('login');
+    authMsg.textContent = '你的账号已被管理员封禁，如有疑问请联系管理员 QQ：2531451577';
+    authPass.value = '';
+    authPass2.value = '';
+    authEl.classList.remove('hide');
+  }
+
+  adminBtn.addEventListener('click', openAdmin);
+  $('adminClose').addEventListener('click', closeAdmin);
+  $('adminLoginBtn').addEventListener('click', adminLogin);
+  adminKey.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); adminLogin(); }
+  });
+  adminKey.addEventListener('input', function () { adminMsg.textContent = ''; });
+  $('adminLogout').addEventListener('click', function () { resetAdminToLogin('已退出管理'); });
+  $('adminRefresh').addEventListener('click', refreshAdminState);
+  $('adminPublish').addEventListener('click', function () { publishAnnouncement(false); });
+  $('adminClear').addEventListener('click', function () { publishAnnouncement(true); });
+  adminListEl.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    runAdminAction(btn.dataset.act, btn);
+  });
+  $('noticeClose').addEventListener('click', function () { noticeEl.hidden = true; });
+
+  async function refreshRemote() {
+    if (!viewId) return;
+    try {
+      const res = await fetch('/api/farm?id=' + encodeURIComponent(viewId));
+      if (res.status === 404) throw { gone: true };
+      if (!res.ok) return;
+      const data = await res.json();
+      if (viewId === data.id) {
+        remoteFarm = data;
+        updateFarmHeader();
+      }
+    } catch (e) {
+      if (e && e.gone) {
+        toast('对方已经离开农场');
+        leaveFarm();
+      }
+    }
+  }
+
+  /* ================= 界面构建 ================= */
+  function buildTiles() {
+    for (let i = 0; i < COLS * ROWS; i++) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'tile';
+      el.dataset.i = String(i);
+      el.innerHTML =
+        '<span class="crop"></span>' +
+        '<span class="drop">💧</span>' +
+        '<span class="lock">🔒<b></b></span>' +
+        '<span class="bar"><i></i></span>';
+      fieldEl.appendChild(el);
+      tiles.push({
+        el: el,
+        crop: el.querySelector('.crop'),
+        drop: el.querySelector('.drop'),
+        lockb: el.querySelector('.lock b'),
+        bar: el.querySelector('.bar i'),
+        sig: ''
+      });
+    }
+  }
+
+  function updateFarmHeader() {
+    stageEl.classList.toggle('visit-mode', !!viewId);
+    if (viewId) {
+      farmTitleEl.textContent = '👀 ' + ((remoteFarm && remoteFarm.name) || '邻居') + ' 的农场';
+      backBtn.hidden = false;
+    } else if (scene === 'meadow') {
+      farmTitleEl.textContent = '🌿 我的草原';
+      backBtn.hidden = true;
+    } else if (scene === 'ranch') {
+      farmTitleEl.textContent = '🐑 我的牧场';
+      backBtn.hidden = true;
+    } else {
+      farmTitleEl.textContent = '🏡 我的农场';
+      backBtn.hidden = true;
+    }
+    if (state) {
+      const meadowLocked = !state.meadowUnlocked;
+      const ranchLocked = !state.animals.length;
+      const btns = sceneSwitch.querySelectorAll('[data-scene]');
+      for (let i = 0; i < btns.length; i++) {
+        const b = btns[i];
+        const id = b.dataset.scene;
+        if (id === 'meadow') b.textContent = meadowLocked ? '🔒 草原' : '🐄 草原';
+        else if (id === 'ranch') b.textContent = ranchLocked ? '🔒 牧场' : '🐑 牧场';
+        else b.textContent = '🏡 农场';
+        b.classList.toggle('locked', id === 'meadow' ? meadowLocked : (id === 'ranch' ? ranchLocked : false));
+        b.classList.toggle('on', id === (viewId ? 'farm' : scene));
+      }
+    }
+  }
+
+  /* ================= 场景切换 ================= */
+  function resetSceneRuntime() {
+    scene = 'farm';
+    captureTarget = null;
+    feedTarget = null;
+    shopNear = false;
+    heldCrop = null;
+    meadowEl.hidden = true;
+    ranchEl.hidden = true;
+    stageEl.classList.remove('meadow-mode', 'ranch-mode');
+    wild.list.forEach(function (w) { if (w.el) w.el.remove(); });
+    wild.list = [];
+    wild.spawnT = 0;
+    Object.keys(ranchSprites).forEach(function (k) {
+      if (ranchSprites[k].el) ranchSprites[k].el.remove();
+      delete ranchSprites[k];
+    });
+    cropBarEl.hidden = true;
+    cropBarEl.innerHTML = '';
+    heldCropEl.textContent = '';
+    heldCropEl.classList.remove('show');
+    shopBuilding.classList.add('hide');
+    promptEl.classList.remove('show');
+    scenePos.farm = { x: 2.5, y: 1.5 };
+    scenePos.meadow = { x: 2.5, y: 1.5 };
+    scenePos.ranch = { x: RANCH_W / 2, y: RANCH_H / 2 };
+    const actBtn = dpadEl.querySelector('.act');
+    if (actBtn) actBtn.textContent = '偷';
+  }
+
+  function setScene(next) {
+    if (!state) return;
+    if (!viewId && next === scene) return;
+    if (next === 'meadow' && !state.meadowUnlocked) {
+      sfx('err');
+      toast('需要先在牧场商店购买「草原通行证」（' + MEADOW_COST + ' 金币）');
+      activeTab = 'ranch';
+      renderPanels();
+      return;
+    }
+    if (next === 'ranch' && !state.animals.length) {
+      sfx('err');
+      toast('牧场需要至少 1 只动物，先去草原捕捉吧');
+      return;
+    }
+    if (viewId) leaveFarm();
+    if (scene !== next) {
+      scenePos[scene] = { x: player.x, y: player.y };
+    }
+    const target = (next === 'meadow' || next === 'ranch') ? next : 'farm';
+    scene = target;
+    const pos = scenePos[target];
+    player.x = pos.x;
+    player.y = pos.y;
+    player.moving = false;
+    keys.w = keys.a = keys.s = keys.d = false;
+    meadowEl.hidden = target !== 'meadow';
+    ranchEl.hidden = target !== 'ranch';
+    stageEl.classList.toggle('meadow-mode', target === 'meadow');
+    stageEl.classList.toggle('ranch-mode', target === 'ranch');
+    metricsCache = null;
+    captureTarget = null;
+    feedTarget = null;
+    if (target !== 'ranch') setHeldCrop(null);
+    promptEl.classList.remove('show');
+    if (target === 'meadow') ensureWild();
+    const actBtn = dpadEl.querySelector('.act');
+    if (actBtn) actBtn.textContent = target === 'meadow' ? '捕' : (target === 'ranch' ? '喂' : '偷');
+    renderCropBar();
+    updateFarmHeader();
+    renderPanels();
+    if (target === 'ranch') {
+      sfx('unlock');
+      toast('来到牧场！点击下方作物拿在手里，靠近动物按 E 喂食');
+    } else if (target === 'meadow') {
+      sfx('unlock');
+      toast('来到草原！靠近野生动物点击或按 E 设下陷阱');
+    }
+  }
+
+  /* ================= 草原野生动物 ================= */
+  function spawnWild() {
+    const sp = ANIMAL_ORDER[Math.floor(Math.random() * ANIMAL_ORDER.length)];
+    const baby = Math.random() < 0.3;
+    const id = ++wildSeq;
+    const el = document.createElement('div');
+    el.className = 'm-animal';
+    el.dataset.mid = String(id);
+    el.innerHTML =
+      '<span class="m-emoji"></span>' +
+      '<span class="m-shadow"></span>' +
+      '<span class="m-lv"></span>';
+    const emoji = el.querySelector('.m-emoji');
+    emoji.textContent = baby ? ANIMALS[sp].baby : ANIMALS[sp].adult;
+    el.querySelector('.m-lv').textContent = ANIMALS[sp].name + (baby ? '幼崽' : '');
+    meadowEl.appendChild(el);
+    wild.list.push({
+      id: id,
+      sp: sp,
+      baby: baby,
+      x: 0.4 + Math.random() * (COLS - 0.8),
+      y: 0.3 + Math.random() * (ROWS - 0.6),
+      tx: 0,
+      ty: 0,
+      wait: Math.random() * 1.5,
+      el: el,
+      emoji: emoji
+    });
+  }
+
+  function removeWild(a) {
+    const i = wild.list.indexOf(a);
+    if (i >= 0) wild.list.splice(i, 1);
+    if (a.el) a.el.remove();
+  }
+
+  function ensureWild() {
+    if (!wild.list.length) {
+      const n = WILD_MIN + Math.floor(Math.random() * (WILD_MAX - WILD_MIN + 1));
+      for (let i = 0; i < n; i++) spawnWild();
+    }
+    if (!wild.spawnT) wild.spawnT = 5;
+  }
+
+  function nearestWild() {
+    let best = null;
+    let bestD = 99;
+    for (let i = 0; i < wild.list.length; i++) {
+      const a = wild.list[i];
+      const d = Math.max(Math.abs(player.x - a.x), Math.abs(player.y - a.y));
+      if (d < bestD) { bestD = d; best = a; }
+    }
+    return bestD <= CATCH_DIST ? best : null;
+  }
+
+  function updateWild(dt) {
+    if (scene !== 'meadow') return;
+    wild.spawnT -= dt;
+    if (wild.list.length < WILD_MAX && wild.spawnT <= 0) {
+      spawnWild();
+      wild.spawnT = 4 + Math.random() * 5;
+    }
+    for (let i = 0; i < wild.list.length; i++) {
+      const a = wild.list[i];
+      if (a.wait > 0) {
+        a.wait -= dt;
+        continue;
+      }
+      const dx = a.tx - a.x;
+      const dy = a.ty - a.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 0.06) {
+        a.tx = 0.3 + Math.random() * (COLS - 0.6);
+        a.ty = 0.25 + Math.random() * (ROWS - 0.5);
+        a.wait = 0.8 + Math.random() * 2.4;
+        continue;
+      }
+      const spd = (a.baby ? 0.26 : 0.36) * dt;
+      a.x = clamp(a.x + dx / d * spd, 0.1, COLS - 0.2);
+      a.y = clamp(a.y + dy / d * spd, 0.1, ROWS - 0.2);
+      a.emoji.style.transform = 'scaleX(' + (dx < 0 ? -1 : 1) + ')';
+    }
+  }
+
+  function drawWild(m) {
+    for (let i = 0; i < wild.list.length; i++) {
+      const a = wild.list[i];
+      const x = m.ox + a.x * (m.tw + m.gx);
+      const y = m.oy + a.y * (m.th + m.gy);
+      a.el.style.width = m.tw + 'px';
+      a.el.style.height = m.th + 'px';
+      a.emoji.style.fontSize = (m.tw * (a.baby ? 0.42 : 0.62)).toFixed(1) + 'px';
+      a.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+    }
+  }
+
+  function nextAnimalId() {
+    state.animalSeq = (state.animalSeq | 0) + 1;
+    return state.animalSeq;
+  }
+
+  function makeAnimal(sp, baby) {
+    const pos = normalizeRanchPos(
+      1.2 + Math.random() * (RANCH_W - 2.4),
+      1.2 + Math.random() * (RANCH_H - 2.4),
+      0
+    );
+    return {
+      id: nextAnimalId(),
+      sp: sp,
+      baby: !!baby,
+      grow: baby ? 0 : 100,
+      breedUntil: 0,
+      x: pos.x,
+      y: pos.y
+    };
+  }
+
+  function findAnimal(id) {
+    for (let i = 0; i < state.animals.length; i++) {
+      if (String(state.animals[i].id) === String(id)) return state.animals[i];
+    }
+    return null;
+  }
+
+  function tryCapture(a) {
+    if (!state || scene !== 'meadow' || !a) return;
+    if (state.animals.length >= ANIMAL_CAP) {
+      sfx('err');
+      toast('牧场已满（最多 ' + ANIMAL_CAP + ' 只），先出售或放生');
+      return;
+    }
+    const trapId = state.trapSel;
+    const trap = TRAPS[trapId];
+    if (!trap || (state.traps[trapId] || 0) <= 0) {
+      sfx('err');
+      toast('没有' + (trap ? trap.name : '陷阱') + '了，去牧场商店补充');
+      return;
+    }
+    state.traps[trapId] -= 1;
+    const info = ANIMALS[a.sp];
+    const chance = clamp(trap.rate * RARITY[info.rarity].mul, 0.05, 0.95);
+    if (Math.random() < chance) {
+      state.animals.push(makeAnimal(a.sp, a.baby));
+      removeWild(a);
+      captureTarget = null;
+      sfx('unlock');
+      toast('捕捉成功！' + (a.baby ? info.baby : info.adult) + ' ' + info.name + ' 住进了牧场');
+    } else {
+      sfx('err');
+      toast('捕捉失败，' + trap.name + '用掉了…试试更高档的陷阱');
+    }
+    updateFarmHeader();
+    renderPanels();
+    save();
+  }
+
+  /* ================= 牧场漫游 / 喂食 ================= */
+  // 牧场世界层：视口只显示约 8 格宽，相机跟随角色并夹在世界边缘内
+  const ranchCam = { x: 0, y: 0, u: 0, w: 0, h: 0 };
+
+  function updateRanchCam() {
+    const st = stageEl.getBoundingClientRect();
+    if (!st.width || !st.height) return null;
+    const u = st.width / 8;
+    ranchCam.u = u;
+    ranchCam.w = RANCH_W * u;
+    ranchCam.h = RANCH_H * u;
+    ranchCam.x = clamp(st.width / 2 - (player.x + 0.5) * u, Math.min(0, st.width - ranchCam.w), 0);
+    ranchCam.y = clamp(st.height / 2 - (player.y + 0.5) * u, Math.min(0, st.height - ranchCam.h), 0);
+    return ranchCam;
+  }
+
+  // 只构建一次：大世界里铺满草丛、树木、石头和围栏，让移动更明显
+  function buildRanchWorld() {
+    let seed = 20261129;
+    const rnd = function () {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    const parts = [
+      '<div class="rw-fence h top"></div>',
+      '<div class="rw-fence h bottom"></div>',
+      '<div class="rw-fence v left"></div>',
+      '<div class="rw-fence v right"></div>'
+    ];
+    const scatter = function (glyph, count, minSize, maxSize, cls) {
+      for (let i = 0; i < count; i++) {
+        const left = (2 + rnd() * 96).toFixed(2);
+        const top = (3 + rnd() * 94).toFixed(2);
+        const size = (minSize + rnd() * (maxSize - minSize)).toFixed(2);
+        parts.push('<span class="rw-deco ' + (cls || '') + '" style="left:' + left + '%;top:' + top +
+          '%;font-size:' + size + 'em">' + glyph + '</span>');
+      }
+    };
+    scatter('🌿', 44, 0.35, 0.6, 'tuft');
+    scatter('🌾', 22, 0.35, 0.55, 'tuft');
+    scatter('🌼', 10, 0.4, 0.6);
+    scatter('🌻', 8, 0.5, 0.75);
+    scatter('🌳', 16, 1.1, 1.7);
+    scatter('🌲', 12, 0.95, 1.5);
+    scatter('🪨', 9, 0.45, 0.7);
+    scatter('🍀', 10, 0.3, 0.5, 'tuft');
+    ranchWorldEl.innerHTML = parts.join('');
+  }
+
+  function makeRanchSprite(a) {
+    const el = document.createElement('div');
+    el.className = 'r-animal';
+    el.dataset.aid = String(a.id);
+    el.innerHTML = '<span class="r-emoji"></span><span class="r-shadow"></span><span class="r-lv"></span>';
+    ranchWorldEl.appendChild(el);
+    return {
+      el: el,
+      emoji: el.querySelector('.r-emoji'),
+      lv: el.querySelector('.r-lv'),
+      dir: 1,
+      tx: 0,
+      ty: 0,
+      hasTarget: false,
+      wait: Math.random() * 2
+    };
+  }
+
+  function ensureRanchSprites() {
+    const alive = {};
+    for (let i = 0; i < state.animals.length; i++) {
+      const a = state.animals[i];
+      alive[a.id] = true;
+      if (!ranchSprites[a.id]) ranchSprites[a.id] = makeRanchSprite(a);
+    }
+    Object.keys(ranchSprites).forEach(function (id) {
+      if (!alive[id]) {
+        ranchSprites[id].el.remove();
+        delete ranchSprites[id];
+      }
+    });
+  }
+
+  function drawRanch() {
+    const rc = updateRanchCam();
+    if (!rc) return;
+    const sizeKey = rc.w.toFixed(1) + 'x' + rc.h.toFixed(1) + '@' + rc.u.toFixed(1);
+    if (ranchWorldEl.dataset.size !== sizeKey) {
+      ranchWorldEl.dataset.size = sizeKey;
+      ranchWorldEl.style.width = rc.w.toFixed(1) + 'px';
+      ranchWorldEl.style.height = rc.h.toFixed(1) + 'px';
+      ranchWorldEl.style.fontSize = rc.u.toFixed(1) + 'px';
+    }
+    ranchWorldEl.style.transform = 'translate(' + rc.x.toFixed(1) + 'px,' + rc.y.toFixed(1) + 'px)';
+    ensureRanchSprites();
+    for (let i = 0; i < state.animals.length; i++) {
+      const a = state.animals[i];
+      const s = ranchSprites[a.id];
+      if (!s) continue;
+      const info = ANIMALS[a.sp];
+      const size = rc.u * 1.05;
+      s.el.style.width = size.toFixed(1) + 'px';
+      s.el.style.height = size.toFixed(1) + 'px';
+      s.emoji.style.fontSize = (size * (a.baby ? 0.52 : 0.82)).toFixed(1) + 'px';
+      s.emoji.textContent = a.baby ? info.baby : info.adult;
+      s.lv.textContent = a.baby ? '幼崽 ' + Math.floor(a.grow) : '';
+      s.emoji.style.transform = 'scaleX(' + (s.dir < 0 ? -1 : 1) + ')';
+      s.el.classList.toggle('near', a === feedTarget);
+      const x = a.x * rc.u;
+      const y = a.y * rc.u;
+      s.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+    }
+  }
+
+  function updateRanch(dt) {
+    if (!state || scene !== 'ranch') return;
+    for (let i = 0; i < state.animals.length; i++) {
+      const a = state.animals[i];
+      const s = ranchSprites[a.id];
+      if (!s) continue;
+      if (s.wait > 0) { s.wait -= dt; continue; }
+      if (!s.hasTarget) {
+        s.tx = 0.8 + Math.random() * (RANCH_W - 1.6);
+        s.ty = 0.8 + Math.random() * (RANCH_H - 1.6);
+        s.hasTarget = true;
+        continue;
+      }
+      const dx = s.tx - a.x;
+      const dy = s.ty - a.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 0.1) {
+        s.hasTarget = false;
+        s.wait = 1 + Math.random() * 3;
+        continue;
+      }
+      const spd = (a.baby ? 0.24 : 0.36) * dt;
+      a.x = clamp(a.x + dx / d * spd, 0.4, RANCH_W - 0.8);
+      a.y = clamp(a.y + dy / d * spd, 0.4, RANCH_H - 0.8);
+      if (dx) s.dir = dx < 0 ? -1 : 1;
+    }
+  }
+
+  function nearestRanchAnimal() {
+    if (!state) return null;
+    let best = null;
+    let bestD = 99;
+    for (let i = 0; i < state.animals.length; i++) {
+      const a = state.animals[i];
+      const d = Math.max(Math.abs(player.x - a.x), Math.abs(player.y - a.y));
+      if (d < bestD) { bestD = d; best = a; }
+    }
+    return bestD <= FEED_DIST ? best : null;
+  }
+
+  function setHeldCrop(id) {
+    heldCrop = (id && CROPS[id] && state && (state.bag[id] || 0) > 0) ? id : null;
+    if (heldCrop) {
+      heldCropEl.textContent = CROPS[heldCrop].icon;
+      heldCropEl.classList.add('show');
+    } else {
+      heldCropEl.textContent = '';
+      heldCropEl.classList.remove('show');
+    }
+    renderCropBar();
+  }
+
+  function renderCropBar() {
+    if (!state || scene !== 'ranch') {
+      cropBarEl.hidden = true;
+      cropBarEl.innerHTML = '';
+      return;
+    }
+    if (heldCrop && (state.bag[heldCrop] || 0) <= 0) {
+      heldCrop = null;
+      heldCropEl.textContent = '';
+      heldCropEl.classList.remove('show');
+    }
+    cropBarEl.hidden = false;
+    const owned = availableFeedCrops();
+    if (!owned.length) {
+      cropBarEl.innerHTML = '<span class="crop-empty">仓库里没有作物，先去收获再来喂动物</span>';
+      return;
+    }
+    cropBarEl.innerHTML = owned.map(function (id) {
+      return '<button type="button" class="crop-chip' + (heldCrop === id ? ' on' : '') +
+        '" data-hold="' + id + '" title="点击拿在手上">' +
+        CROPS[id].icon + '<b>×' + state.bag[id] + '</b></button>';
+    }).join('');
+  }
+
+  function feedRanchAnimal(a) {
+    if (!a) return;
+    if (!heldCrop) {
+      sfx('err');
+      toast('先在下方点一种作物拿在手上');
+      return;
+    }
+    if (!CROPS[heldCrop] || (state.bag[heldCrop] || 0) <= 0) {
+      setHeldCrop(null);
+      sfx('err');
+      toast('这种作物用完了');
+      return;
+    }
+    const cropId = heldCrop;
+    state.bag[cropId] -= 1;
+    const wasBaby = a.baby;
+    const res = applyFeed(a, cropId, Date.now());
+    sfx('plant');
+    if (res.adult) {
+      toast(CROPS[cropId].icon + ' 喂饱了，' + ANIMALS[a.sp].name + '宝宝长大了！');
+    } else if (wasBaby) {
+      toast('喂了 1 个' + CROPS[cropId].name + '，成长 +' + res.gain + '（' + Math.floor(a.grow) + '/100）');
+    } else {
+      toast(ANIMALS[a.sp].name + ' 吃饱了，60 秒内可配对繁育');
+    }
+    if ((state.bag[cropId] || 0) <= 0) setHeldCrop(null);
+    renderCropBar();
+    renderPanels();
+    save();
+  }
+
+  function feedNearestRanch() {
+    if (scene !== 'ranch') return;
+    const a = nearestRanchAnimal();
+    if (!a) { toast('靠近动物才能喂食'); return; }
+    feedRanchAnimal(a);
+  }
+
+  /* ================= 杂货铺面板 ================= */
+  // 杂货铺是实体建筑：脚点在门前的窄条内才算站在门口
+  function atShopDoor() {
+    if (!state || scene !== 'farm' || viewId) return false;
+    const fx = player.x + 0.5;
+    const fy = player.y + 0.95;
+    return Math.abs(fx - SHOP_DOOR_X) <= 0.5 &&
+      fy >= SHOP_DOOR_Y - 0.22 && fy <= SHOP_DOOR_Y + 0.4;
+  }
+
+  // 建筑占地 2×1.7 格，脚点不能进入（门洞正下方留出站立位）
+  function farmBlocked(x, y) {
+    if (viewId) return false;
+    const fx = x + 0.5;
+    const fy = y + 0.95;
+    return fx > SHOP_X + 0.1 && fx < SHOP_X + SHOP_W - 0.1 &&
+      fy > SHOP_Y + 0.05 && fy < SHOP_BOTTOM - 0.02;
+  }
+
+  function openSide() {
+    sideEl.hidden = false;
+    metricsCache = null;
+    renderPanels();
+    sfx('click');
+    if (window.matchMedia && window.matchMedia('(max-width: 900px)').matches) {
+      try { sideEl.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* 忽略 */ }
+    }
+  }
+
+  function closeSide() {
+    sideEl.hidden = true;
+    metricsCache = null;
+  }
+
+  function drawShop() {
+    if (scene !== 'farm' || viewId || !state) {
+      shopBuilding.classList.add('hide');
+      shopNear = false;
+      return;
+    }
+    const m = getMetrics();
+    if (!m) return;
+    shopBuilding.classList.remove('hide');
+    const unitX = m.tw + m.gx;
+    const unitY = m.th + m.gy;
+    const w = SHOP_W * unitX - m.gx;
+    const h = SHOP_H * unitY - m.gy;
+    shopBuilding.style.width = w.toFixed(1) + 'px';
+    shopBuilding.style.height = h.toFixed(1) + 'px';
+    shopBuilding.style.fontSize = (h * 0.46).toFixed(1) + 'px';
+    const x = m.ox + SHOP_X * unitX;
+    const y = m.oy + SHOP_Y * unitY;
+    shopBuilding.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+    shopNear = atShopDoor();
+    shopBuilding.classList.toggle('near', shopNear);
+  }
+
+  function renderToolbar() {
+    const hoe = toolOf('hoe');
+    const can = toolOf('can');
+    const sic = toolOf('sickle');
+    toolbarEl.innerHTML =
+      '<span>⛏️ 产量 +' + hoe.yield + '</span>' +
+      '<span>💧 生长 ×' + can.speed.toFixed(1) + '</span>' +
+      '<span>✂️ 暴击 ' + Math.round(sic.crit * 100) + '%</span>';
+  }
+
+  /* ================= 面板 ================= */
+  function renderPanels() {
+    if (activeTab === 'seed') renderSeeds();
+    else if (activeTab === 'tool') renderTools();
+    else if (activeTab === 'bag') renderBag();
+    else if (activeTab === 'ranch') renderRanch();
+    else renderNet();
+    const tabs = tabsEl.querySelectorAll('button');
+    for (let i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('on', tabs[i].dataset.tab === activeTab);
+    }
+    if (scene === 'ranch') renderCropBar();
+  }
+
+  function renderSeeds() {
+    let html = '';
+    CROP_ORDER.forEach(function (id) {
+      const c = CROPS[id];
+      const have = state.seeds[id] || 0;
+      const afford = state.coins >= c.seed;
+      html +=
+        '<div class="card' + (state.hand === id ? ' active' : '') + '" data-seed="' + id + '">' +
+          '<div class="card-emoji">' + c.icon + '</div>' +
+          '<div class="card-body">' +
+            '<div class="card-title">' + c.name + '<span class="stock">×' + have + '</span></div>' +
+            '<div class="card-sub">' + c.grow + ' 秒成熟 · 卖 ' + c.sell + '</div>' +
+          '</div>' +
+          '<button type="button" class="buy' + (afford ? '' : ' no') + '" data-buy-seed="' + id + '">买 ' + c.seed + '</button>' +
+        '</div>';
+    });
+    panelEl.innerHTML = '<div class="list">' + html + '</div>';
+  }
+
+  function effectText(kind, item) {
+    if (kind === 'hoe') return '每块地收获 +' + item.yield + ' 个';
+    if (kind === 'can') return '生长速度 ×' + item.speed.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+    return '额外作物几率 ' + Math.round(item.crit * 100) + '%';
+  }
+
+  function renderTools() {
+    let html = '';
+    TOOL_KINDS.forEach(function (kind) {
+      const def = TOOL_DEFS[kind];
+      html += '<div class="group-head">' + def.icon + ' ' + def.name + ' <span>' + def.stat + '</span></div>';
+      def.items.forEach(function (item, idx) {
+        const owned = !!state.owned[kind][idx];
+        const equipped = toolLevel(kind) === idx;
+        const afford = state.coins >= item.price;
+        let btn;
+        if (equipped) {
+          btn = '<button type="button" class="tbtn on" disabled>使用中</button>';
+        } else if (owned) {
+          btn = '<button type="button" class="tbtn" data-eq="' + kind + '" data-tier="' + idx + '">装备</button>';
+        } else {
+          btn = '<button type="button" class="tbtn buy' + (afford ? '' : ' no') + '" data-buy-tool="' + kind + '" data-tier="' + idx + '">' + item.price + '</button>';
+        }
+        html +=
+          '<div class="card' + (equipped ? ' active' : '') + '" data-eq-card="' + kind + '" data-tier="' + idx + '"' +
+            ' style="margin-bottom:8px">' +
+            '<div class="card-emoji">' + item.icon + '</div>' +
+            '<div class="card-body">' +
+              '<div class="card-title">' + item.n + (idx === 4 ? '<span class="tag">科幻</span>' : '') + '</div>' +
+              '<div class="card-sub">' + effectText(kind, item) + '</div>' +
+            '</div>' + btn +
+          '</div>';
+      });
+    });
+    panelEl.innerHTML = html;
+  }
+
+  function renderBag() {
+    const owned = CROP_ORDER.filter(function (id) { return state.bag[id] > 0; });
+    if (!owned.length) {
+      panelEl.innerHTML = '<div class="empty">仓库空空如也<br>收获的作物会放这里</div>';
+      return;
+    }
+    let total = 0;
+    let cards = '';
+    owned.forEach(function (id) {
+      const c = CROPS[id];
+      const n = state.bag[id];
+      const value = n * c.sell;
+      total += value;
+      cards +=
+        '<div class="card">' +
+          '<div class="card-emoji">' + c.icon + '</div>' +
+          '<div class="card-body">' +
+            '<div class="card-title">' + c.name + '<span class="stock">×' + n + '</span></div>' +
+            '<div class="card-sub">单价 ' + c.sell + ' 金币</div>' +
+          '</div>' +
+          '<button type="button" class="sell" data-sell="' + id + '">卖 ' + value + '</button>' +
+        '</div>';
+    });
+    panelEl.innerHTML =
+      '<button type="button" class="tbtn wide" data-sell-all="1">全部出售 +' + total + ' 金币</button>' +
+      '<div class="list">' + cards + '</div>';
+  }
+
+  function renderRanch() {
+    let html = '';
+    if (!state.meadowUnlocked) {
+      html += '<div class="ranch-pass">' +
+        '<div class="card-title">🐄 草原通行证<span class="stock">🔒 未解锁</span></div>' +
+        '<div class="card-sub">一次性购买，解锁草原、野生动物与捕捉玩法</div>' +
+        '<button type="button" class="tbtn wide' + (state.coins >= MEADOW_COST ? '' : ' no') + '" data-buy-pass="1">购买 · ' + MEADOW_COST + ' 金币</button>' +
+        '</div>';
+    } else {
+      html += '<div class="ranch-pass">' +
+        '<div class="card-title">🐄 草原通行证<span class="stock">✅ 已解锁</span></div>' +
+        '<div class="card-sub">带上陷阱去草原捕捉动物吧</div>' +
+        '<button type="button" class="tbtn wide" data-go-meadow="1">' + (scene === 'meadow' ? '已在草原' : '前往草原') + '</button>' +
+        '</div>';
+    }
+
+    html += '<div class="group-head">🪤 陷阱 <span>点卡片选中</span></div>';
+    TRAP_ORDER.forEach(function (id) {
+      const t = TRAPS[id];
+      const own = state.traps[id] || 0;
+      const sel = state.trapSel === id && own > 0;
+      const afford = state.coins >= t.price;
+      html +=
+        '<div class="card' + (sel ? ' active' : '') + '" data-trap-card="' + id + '" style="margin-bottom:6px">' +
+          '<div class="card-emoji">' + t.icon + '</div>' +
+          '<div class="card-body">' +
+            '<div class="card-title">' + t.name + '<span class="stock">×' + own + '</span></div>' +
+            '<div class="card-sub">基础捕捉率 ' + Math.round(t.rate * 100) + '%' + (sel ? ' · 已选中' : '') + '</div>' +
+          '</div>' +
+          '<button type="button" class="buy' + (afford ? '' : ' no') + '" data-buy-trap="' + id + '">买 ' + t.price + '</button>' +
+        '</div>';
+    });
+
+    html += '<div class="group-head">🐾 我的牧场 <span>' + state.animals.length + ' / ' + ANIMAL_CAP + '</span></div>';
+    if (!state.animals.length) {
+      html += '<div class="empty">还没有动物<br>去草原用陷阱捕捉，喂食两只成年动物后会自动配对生宝宝</div>';
+    } else {
+      const crops = availableFeedCrops();
+      const canFeed = (state.bag[state.feedSel] || 0) > 0;
+      html += '<div class="group-head">🥕 喂食作物 <span>选一种</span></div><div class="feed-row">';
+      if (!crops.length) {
+        html += '<span class="feed-chip none">仓库没有作物，先去收获</span>';
+      } else {
+        crops.forEach(function (id) {
+          html += '<button type="button" class="feed-chip' + (state.feedSel === id ? ' on' : '') + '" data-feed-sel="' + id + '" title="成长 +' + CROP_FEED[id] + '">' +
+            CROPS[id].icon + CROPS[id].name + ' ×' + state.bag[id] + '</button>';
+        });
+      }
+      html += '</div>';
+      if (!canFeed) html += '<div class="card-sub" style="margin:0 2px 6px">当前没有选中的可用喂食作物</div>';
+      html += '<div class="list animals">' + state.animals.map(animalCardHtml).join('') + '</div>';
+    }
+    panelEl.innerHTML = html;
+  }
+
+  function availableFeedCrops() {
+    return CROP_ORDER.filter(function (id) { return (state.bag[id] || 0) > 0; });
+  }
+
+  function animalCardHtml(a) {
+    const info = ANIMALS[a.sp];
+    const now = Date.now();
+    const canFeedCrop = (state.bag[state.feedSel] || 0) > 0;
+    let status;
+    let bar = '';
+    if (a.baby) {
+      status = '幼崽成长 ' + Math.floor(a.grow) + ' / 100';
+      bar = '<div class="growtrack"><i style="transform:scaleX(' + (a.grow / 100).toFixed(3) + ')"></i></div>';
+    } else if (a.breedUntil > now) {
+      status = '繁育窗口 ' + Math.ceil((a.breedUntil - now) / 1000) + 's · 等待配对';
+    } else {
+      status = '成年 · 喂食后 60s 内可生宝宝';
+    }
+    const price = Math.floor(info.price * (a.baby ? 0.4 : 1));
+    const emoji = a.baby ? info.baby : info.adult;
+    return (
+      '<div class="animal-card" title="' + info.flavor + '">' +
+        '<div class="a-emoji ' + (a.baby ? 'baby' : 'adult') + '">' + emoji + '</div>' +
+        '<div class="animal-body">' +
+          '<div class="animal-title">' + info.name +
+            '<span class="badge' + (a.baby ? '' : ' grown') + '">' + (a.baby ? '幼崽' : '成年') + '</span>' +
+            '<span class="badge">' + RARITY[info.rarity].name + '</span>' +
+          '</div>' +
+          '<div class="animal-sub">' + status + '</div>' + bar +
+        '</div>' +
+        '<div class="animal-acts">' +
+          '<button type="button" class="feed" data-feed="' + a.id + '"' + (canFeedCrop ? '' : ' disabled') + '>喂食</button>' +
+          '<button type="button" class="asell" data-asell="' + a.id + '">卖 ' + price + '</button>' +
+          '<button type="button" class="afree" data-afree="' + a.id + '">放生</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function buyPass() {
+    if (state.meadowUnlocked) { setScene('meadow'); return; }
+    if (state.coins < MEADOW_COST) {
+      sfx('err');
+      toast('金币不足，草原通行证需要 ' + MEADOW_COST + ' 金币');
+      return;
+    }
+    state.coins -= MEADOW_COST;
+    state.meadowUnlocked = true;
+    sfx('unlock');
+    toast('🎉 草原通行证已激活！点顶部「草原」出发');
+    updateFarmHeader();
+    renderPanels();
+    save();
+  }
+
+  function buyTrap(id) {
+    const t = TRAPS[id];
+    if (!t) return;
+    if (state.coins < t.price) {
+      sfx('err');
+      toast('金币不足，' + t.name + '需要 ' + t.price + ' 金币');
+      return;
+    }
+    state.coins -= t.price;
+    state.traps[id] = (state.traps[id] || 0) + 1;
+    state.trapSel = id;
+    sfx('buy');
+    toast('买了一个' + t.name);
+    renderPanels();
+    save();
+  }
+
+  function selectTrap(id) {
+    if (!TRAPS[id]) return;
+    if ((state.traps[id] || 0) <= 0) {
+      sfx('err');
+      toast('还没有' + TRAPS[id].name + '，先买一个吧');
+      return;
+    }
+    state.trapSel = id;
+    sfx('click');
+    renderPanels();
+    save();
+  }
+
+  function setFeedSel(id) {
+    if (!CROPS[id]) return;
+    state.feedSel = id;
+    sfx('click');
+    renderPanels();
+    save();
+  }
+
+  function feedKept(id) {
+    const a = findAnimal(id);
+    if (!a) return;
+    const cropId = state.feedSel;
+    if (!cropId || !CROPS[cropId] || (state.bag[cropId] || 0) <= 0) {
+      sfx('err');
+      toast('仓库里没有可以喂食的作物');
+      return;
+    }
+    state.bag[cropId] -= 1;
+    const wasBaby = a.baby;
+    const res = applyFeed(a, cropId, Date.now());
+    sfx('plant');
+    if (res.adult) {
+      toast(CROPS[cropId].icon + ' 喂饱了，' + ANIMALS[a.sp].name + '宝宝长大了！');
+    } else if (wasBaby) {
+      toast('喂食 ' + CROPS[cropId].name + '，成长 +' + res.gain);
+    } else {
+      toast(ANIMALS[a.sp].name + ' 吃饱了，60 秒内可配对生宝宝');
+    }
+    renderPanels();
+    save();
+  }
+
+  function sellKept(id) {
+    const a = findAnimal(id);
+    if (!a) return;
+    const price = Math.floor(ANIMALS[a.sp].price * (a.baby ? 0.4 : 1));
+    state.animals = state.animals.filter(function (x) { return x !== a; });
+    state.coins += price;
+    sfx('sell');
+    toast('卖出' + (a.baby ? '幼崽' : '成年') + ANIMALS[a.sp].name + '，+' + price + ' 金币');
+    if (scene === 'ranch' && !state.animals.length) setScene('farm');
+    updateFarmHeader();
+    renderPanels();
+    save();
+  }
+
+  function freeKept(id) {
+    const a = findAnimal(id);
+    if (!a) return;
+    state.animals = state.animals.filter(function (x) { return x !== a; });
+    sfx('click');
+    toast(ANIMALS[a.sp].name + ' 回到草原，自由啦');
+    if (scene === 'ranch' && !state.animals.length) setScene('farm');
+    updateFarmHeader();
+    renderPanels();
+    save();
+  }
+
+  function renderNet() {
+    const status = NET.online
+      ? '🟢 已联机 · ' + NET.players.length + ' 人在线'
+      : '⚪ 单机模式 · 运行 server.py 后可联机';
+    panelEl.innerHTML =
+      '<div class="net-status' + (NET.online ? ' on' : '') + '">' + status + '</div>' +
+      '<div class="net-status">👤 当前账号：' + escapeHtml(sessionUser || '未登录') + '</div>' +
+      '<div id="netList" class="list"></div>' +
+      '<div class="net-tip">去邻居的农场，走到成熟作物旁边按 E 就能偷走一个（只能偷在线玩家，小心被抓包）。</div>';
+    renderNetList();
+  }
+
+  function renderNetList() {
+    const box = document.getElementById('netList');
+    if (!box) return;
+    if (!NET.online) {
+      box.innerHTML = '<div class="empty">未连接服务器<br>运行 python server.py 后，同一局域网的朋友就能一起玩</div>';
+      return;
+    }
+    const others = NET.players.filter(function (p) { return p.id !== NET.id; });
+    if (!others.length) {
+      box.innerHTML = '<div class="empty">还没有其他农夫在线<br>把局域网地址发给朋友，一起开农场吧</div>';
+      return;
+    }
+    box.innerHTML = others.map(function (p) {
+      const visiting = viewId === p.id;
+      return (
+        '<div class="card net-card">' +
+          '<div class="card-emoji">🧑‍🌾</div>' +
+          '<div class="card-body">' +
+            '<div class="card-title">' + escapeHtml(p.name || '农夫') +
+              '<span class="stock">' + (p.ready || 0) + ' 熟</span></div>' +
+            '<div class="card-sub">' + (p.view ? '正在串门' : '在自家农场') + '</div>' +
+          '</div>' +
+          '<button type="button" class="tbtn' + (visiting ? ' on' : '') + '" data-visit="' + p.id + '">' +
+            (visiting ? '返回' : '拜访') + '</button>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  /* ================= 操作 ================= */
+  function selectHand(id) {
+    state.hand = id;
+    renderPanels();
+    save();
+  }
+
+  function buySeed(id) {
+    const c = CROPS[id];
+    if (state.coins < c.seed) {
+      sfx('err');
+      toast('金币不足，还差 ' + Math.ceil(c.seed - state.coins) + ' 金币');
+      return;
+    }
+    state.coins -= c.seed;
+    state.seeds[id] = (state.seeds[id] || 0) + 1;
+    state.hand = id;
+    sfx('buy');
+    renderPanels();
+    save();
+  }
+
+  function sellCrop(id) {
+    const n = state.bag[id] || 0;
+    if (n <= 0) return;
+    const gain = n * CROPS[id].sell;
+    state.bag[id] = 0;
+    state.coins += gain;
+    sfx('sell');
+    toast('卖出 ' + n + ' 个' + CROPS[id].name + '，+' + gain + ' 金币');
+    renderPanels();
+    save();
+  }
+
+  function sellAllCrops() {
+    let total = 0;
+    let count = 0;
+    CROP_ORDER.forEach(function (id) {
+      const n = state.bag[id] || 0;
+      if (n > 0) {
+        total += n * CROPS[id].sell;
+        count += n;
+        state.bag[id] = 0;
+      }
+    });
+    if (!count) { toast('仓库里没有可卖的东西'); return; }
+    state.coins += total;
+    sfx('sell');
+    toast('全部出售：' + count + ' 个作物，+' + total + ' 金币');
+    renderPanels();
+    save();
+  }
+
+  function buyTool(kind, idx) {
+    const item = TOOL_DEFS[kind].items[idx];
+    if (!item) return;
+    if (state.owned[kind][idx]) { equipTool(kind, idx); return; }
+    if (state.coins < item.price) {
+      sfx('err');
+      toast('金币不足，' + item.n + '需要 ' + item.price + ' 金币');
+      return;
+    }
+    state.coins -= item.price;
+    state.owned[kind][idx] = true;
+    state.tools[kind] = idx;
+    sfx('buy');
+    toast('获得并装备了 ' + item.n + '！');
+    renderPanels();
+    renderToolbar();
+    save();
+  }
+
+  function equipTool(kind, idx) {
+    if (!state.owned[kind][idx]) return;
+    state.tools[kind] = idx;
+    sfx('click');
+    toast('已装备 ' + TOOL_DEFS[kind].items[idx].n);
+    renderPanels();
+    renderToolbar();
+    save();
+  }
+
+  function act(i, el) {
+    if (viewId) {
+      toast('这是别人的农场，只能偷成熟的作物');
+      return;
+    }
+    if (i >= state.unlocked) {
+      const cost = unlockCost();
+      if (state.coins >= cost) {
+        state.coins -= cost;
+        state.unlocked += 1;
+        sfx('unlock');
+        toast('开垦了新地块！还剩 ' + (COLS * ROWS - state.unlocked) + ' 块荒地');
+        renderPanels();
+        save();
+      } else {
+        sfx('err');
+        toast('金币不足，开垦需要 ' + cost + ' 金币');
+        shake(el);
+      }
+      return;
+    }
+
+    const p = state.plots[i];
+
+    if (p.state === 'wild') {
+      p.state = 'soil';
+      sfx('till');
+      floatText(el, '✳️');
+      return;
+    }
+
+    if (p.state === 'soil') {
+      const id = state.hand;
+      const c = CROPS[id];
+      if (!c) return;
+      if ((state.seeds[id] || 0) <= 0) {
+        sfx('err');
+        toast('没有' + c.name + '种子了，去商店买一包吧');
+        return;
+      }
+      state.seeds[id] -= 1;
+      p.state = 'plant';
+      p.crop = id;
+      p.grow = 0;
+      p.water = 1;
+      sfx('plant');
+      floatText(el, '🌱');
+      renderPanels();
+      return;
+    }
+
+    // 已种植
+    if (p.grow >= 1) {
+      const c = CROPS[p.crop];
+      const crit = Math.random() < toolOf('sickle').crit;
+      const amount = 1 + toolOf('hoe').yield + (crit ? 1 : 0);
+      state.bag[p.crop] = (state.bag[p.crop] || 0) + amount;
+      state.harvests += 1;
+      p.state = 'soil';
+      p.crop = null;
+      p.grow = 0;
+      p.water = 0;
+      sfx('harvest');
+      floatText(el, '+' + amount + ' ' + c.icon + (crit ? ' 暴击!' : ''));
+      renderPanels();
+      save();
+      return;
+    }
+
+    if (p.water > 0.85) {
+      toast('这块地还很湿润，等一会儿再浇');
+      return;
+    }
+    p.water = 1;
+    sfx('water');
+    floatText(el, '💧');
+  }
+
+  async function doSteal(plot) {
+    if (!viewId) return;
+    if (!NET.online) { toast('需要联机才能偷菜'); return; }
+    if (Date.now() < stealCd) return;
+    const res = await NET.steal(plot);
+    if (res && res.ok) {
+      const c = CROPS[res.crop];
+      if (c) state.bag[res.crop] = (state.bag[res.crop] || 0) + 1;
+      state.steals += 1;
+      stealCd = Date.now() + 1500;
+      sfx('steal');
+      toast('偷到 1 个 ' + (c ? c.icon + c.name : '作物') + '！');
+      refreshRemote();
+      renderPanels();
+      save();
+    } else {
+      sfx('err');
+      toast((res && res.msg) || '偷取失败');
+    }
+  }
+
+  async function visitPlayer(id) {
+    if (id === NET.id) { leaveFarm(); return; }
+    if (!NET.online) { toast('需要联机才能拜访'); return; }
+    if (scene !== 'farm') setScene('farm');
+    viewId = id;
+    remoteFarm = null;
+    player.x = COLS / 2 - 0.5;
+    player.y = ROWS / 2 - 0.5;
+    updateFarmHeader();
+    await refreshRemote();
+    if (!remoteFarm) {
+      viewId = null;
+      updateFarmHeader();
+      toast('无法访问该农场');
+    }
+    renderPanels();
+  }
+
+  function leaveFarm() {
+    viewId = null;
+    remoteFarm = null;
+    stealTarget = -1;
+    promptEl.classList.remove('show');
+    updateFarmHeader();
+    renderPanels();
+  }
+
+  /* ================= 聊天 ================= */
+  function updateChatBadge() {
+    if (CHAT.unread > 0 && !CHAT.open) {
+      chatBadge.hidden = false;
+      chatBadge.textContent = CHAT.unread > 9 ? '9+' : String(CHAT.unread);
+    } else {
+      chatBadge.hidden = true;
+      chatBadge.textContent = '0';
+    }
+  }
+
+  function renderChat() {
+    if (!CHAT.open) return;
+    chatListEl.innerHTML = '';
+    if (!CHAT.msgs.length) {
+      const empty = document.createElement('div');
+      empty.className = 'chat-empty';
+      empty.textContent = '还没有人说话';
+      chatListEl.appendChild(empty);
+    } else {
+      CHAT.msgs.forEach(function (m) {
+        const row = document.createElement('div');
+        row.className = 'chat-msg' + (m.name === sessionUser ? ' mine' : '');
+        const who = document.createElement('b');
+        who.textContent = (m.name || '农夫') + '：';
+        row.appendChild(who);
+        row.appendChild(document.createTextNode(String(m.text || '')));
+        chatListEl.appendChild(row);
+      });
+    }
+    chatListEl.scrollTop = chatListEl.scrollHeight;
+  }
+
+  function applyChat(list) {
+    if (!Array.isArray(list)) return;
+    CHAT.msgs = list;
+    let newest = 0;
+    let fresh = 0;
+    for (let i = 0; i < list.length; i++) {
+      const seq = Number(list[i].seq) || 0;
+      if (seq > CHAT.lastSeq) fresh++;
+      if (seq > newest) newest = seq;
+    }
+    CHAT.lastSeq = Math.max(CHAT.lastSeq, newest);
+    if (!CHAT.open && fresh > 0) CHAT.unread += fresh;
+    updateChatBadge();
+    if (CHAT.open) renderChat();
+  }
+
+  function syncChatTip() {
+    chatTip.textContent = NET.online ? '全服可见，友善交流（最长 100 字）' : '联机服务器未连接，暂时只能查看';
+    chatSendBtn.disabled = !NET.online;
+  }
+
+  function toggleChat(force) {
+    CHAT.open = typeof force === 'boolean' ? force : !CHAT.open;
+    chatPanel.hidden = !CHAT.open;
+    if (CHAT.open) {
+      CHAT.unread = 0;
+      updateChatBadge();
+      renderChat();
+      syncChatTip();
+      chatInput.focus();
+    }
+  }
+
+  async function sendChat() {
+    if (!state) return;
+    if (!NET.online || !NET.id) {
+      syncChatTip();
+      return;
+    }
+    const text = chatInput.value.trim();
+    if (!text) return;
+    chatSendBtn.disabled = true;
+    const res = await NET.apiPost('/api/chat', { id: NET.id, text: text }, 6000);
+    chatSendBtn.disabled = !NET.online;
+    if (res && res.ok) {
+      chatInput.value = '';
+      applyChat(res.chat || []);
+      chatInput.focus();
+    } else if (res && res.code === 'NO_SESSION') {
+      chatTip.textContent = '联机会话已断开，正在重连…';
+    } else if (res && res.msg) {
+      chatTip.textContent = res.msg;
+      setTimeout(syncChatTip, 1800);
+    }
+  }
+
+  chatBtn.addEventListener('click', function () { toggleChat(); });
+  chatCloseBtn.addEventListener('click', function () { toggleChat(false); });
+  chatSendBtn.addEventListener('click', sendChat);
+  chatInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      sendChat();
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && CHAT.open) toggleChat(false);
+  });
+
+  /* ================= 登录 / 注册 ================= */
+  function setAuthMode(mode) {
+    authMode = mode;
+    const btns = authTabs.querySelectorAll('button');
+    for (let i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle('on', btns[i].dataset.auth === mode);
+    }
+    confirmRow.hidden = mode !== 'register';
+    authSubmit.textContent = mode === 'register' ? '注册并登录' : '登录';
+    authMsg.textContent = '';
+  }
+
+  function adoptServerSave(name, serverSave) {
+    if (!serverSave || typeof serverSave !== 'object') return;
+    const local = loadGame(name);
+    const serverTs = Number(serverSave.savedAt) || 0;
+    const localTs = Number(local && local.savedAt) || 0;
+    if (serverTs >= localTs) {
+      try { localStorage.setItem(SAVE_PREFIX + name, JSON.stringify(serverSave)); } catch (e) { /* 忽略 */ }
+    }
+  }
+
+  function showServerMode(serverUp) {
+    authModeEl.classList.remove('on', 'off');
+    if (serverUp) {
+      authModeEl.classList.add('on');
+      authModeEl.textContent = '服务器模式：账号保存在服务器，换浏览器也能登录';
+    } else {
+      authModeEl.classList.add('off');
+      authModeEl.textContent = '本机模式：账号只存在当前浏览器；换浏览器请打开 http://127.0.0.1:8000 并强制刷新';
+    }
+  }
+
+  function startGame(name, welcome, token, rev) {
+    bannedHandled = false;
+    sessionUser = name;
+    NET.token = token || null;
+    NET.saveRev = Number(rev) || 0;
+    NET.lastPushAt = 0;
+    NET.lastPushBody = '';
+    state = loadGame(name) || newState();
+    state.name = name;
+    viewId = null;
+    remoteFarm = null;
+    stealTarget = -1;
+    stealCd = 0;
+    resetSceneRuntime();
+    closeSide();
+    player.x = 2.5;
+    player.y = 1.5;
+    player.dir = 1;
+    player.moving = false;
+    keys.w = keys.a = keys.s = keys.d = false;
+    metricsCache = null;
+    tiles.forEach(function (t) { t.sig = ''; });
+    userNameEl.textContent = name;
+    actorNameEl.textContent = name;
+    muteBtn.textContent = state.muted ? '🔇' : '🔊';
+    authEl.classList.add('hide');
+    authPass.value = '';
+    authPass2.value = '';
+    updateFarmHeader();
+    renderToolbar();
+    renderPanels();
+    updateNetPill();
+    CHAT.msgs = [];
+    CHAT.lastSeq = 0;
+    CHAT.unread = 0;
+    toggleChat(false);
+    updateChatBadge();
+    syncChatTip();
+    save();
+    if (welcome) toast(welcome);
+    NET.tryJoin().then(function () {
+      if (NET.online) {
+        NET.sync();
+        toast('已连接联机服务器，去邻居家逛逛吧');
+      }
+    });
+  }
+
+  async function handleAuth(e) {
+    if (e) e.preventDefault();
+    const user = authUser.value.trim();
+    const pass = authPass.value;
+    const pass2 = authPass2.value;
+    if (user.length < 2 || user.length > 12) {
+      authMsg.textContent = '用户名需要 2-12 个字符';
+      return;
+    }
+    if (pass.length < 4) {
+      authMsg.textContent = '密码至少需要 4 位';
+      return;
+    }
+
+    const accounts = loadAccounts();
+    const existing = findAccount(accounts, user);
+    const isRegister = authMode === 'register';
+
+    if (isRegister && pass !== pass2) {
+      authMsg.textContent = '两次输入的密码不一致';
+      return;
+    }
+
+    authSubmit.disabled = true;
+    try {
+      const serverUp = await NET.ping();
+      showServerMode(serverUp);
+
+      /* ---- 有服务器：账号存在服务器，跨浏览器可登录 ---- */
+      if (serverUp) {
+        if (isRegister) {
+          const res = await NET.authRegister(user, pass);
+          if (!res.ok) {
+            authMsg.textContent = res.msg || '注册失败';
+            return;
+          }
+          startGame(res.name, '账号已保存在服务器，换浏览器也能登录', res.token);
+          return;
+        }
+
+        const res = await NET.authLogin(user, pass);
+        if (res.ok) {
+          adoptServerSave(res.name, res.save);
+          startGame(res.name, '欢迎回来，' + res.name + '！', res.token, res.saveRev);
+          return;
+        }
+
+        if (res.code === 'BANNED') {
+          authMsg.textContent = '你的账号已被管理员封禁，如有疑问请联系管理员 QQ：2531451577';
+          return;
+        }
+
+        // 服务器上没有这个账号，但本机旧账号密码正确：自动同步到服务器
+        if (res.code === 'NO_USER' && existing) {
+          const localHash = await hashPassword(pass, existing.salt);
+          if (localHash === existing.hash) {
+            const reg = await NET.authRegister(existing.name, pass);
+            if (reg.ok) {
+              startGame(existing.name, '旧账号已同步到服务器，以后换浏览器也能登录', reg.token);
+              return;
+            }
+          }
+        }
+
+        authMsg.textContent = (res.code === 'NO_USER' || res.code === 'BAD_PASS')
+          ? '用户名或密码不正确'
+          : (res.msg || '登录失败');
+        return;
+      }
+
+      /* ---- 没有服务器（静态部署）：退回本机账号 ---- */
+      if (isRegister) {
+        if (existing) {
+          authMsg.textContent = '这个用户名已经被注册了';
+          return;
+        }
+        const salt = randomSalt();
+        const hash = await hashPassword(pass, salt);
+        accounts[user] = { salt: salt, hash: hash, created: Date.now() };
+        storeAccounts(accounts);
+        let welcome = '账号创建成功（本机模式），欢迎来到农场！';
+        try {
+          if (Object.keys(accounts).length === 1 && !localStorage.getItem(SAVE_PREFIX + user)) {
+            const legacy = localStorage.getItem(LEGACY_SAVE_KEY);
+            if (legacy) {
+              localStorage.setItem(SAVE_PREFIX + user, legacy);
+              welcome = '账号创建成功，已导入旧存档';
+            }
+          }
+        } catch (err) { /* 忽略 */ }
+        startGame(user, welcome, null);
+        return;
+      }
+
+      if (!existing) {
+        authMsg.textContent = '用户名或密码不正确';
+        return;
+      }
+      const hash = await hashPassword(pass, existing.salt);
+      if (hash !== existing.hash) {
+        authMsg.textContent = '用户名或密码不正确';
+        return;
+      }
+      startGame(existing.name, '欢迎回来，' + existing.name + '！', null);
+    } finally {
+      authSubmit.disabled = false;
+    }
+  }
+
+  authTabs.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-auth]');
+    if (btn) setAuthMode(btn.dataset.auth);
+  });
+  authForm.addEventListener('submit', handleAuth);
+  [authUser, authPass, authPass2].forEach(function (el) {
+    el.addEventListener('input', function () { authMsg.textContent = ''; });
+  });
+
+  /* ================= 输入 ================= */
+  fieldEl.addEventListener('click', function (e) {
+    const el = e.target.closest('.tile');
+    if (!el) return;
+    act(parseInt(el.dataset.i, 10), el);
+  });
+
+  panelEl.addEventListener('pointerdown', function () { panelHold = true; });
+  panelEl.addEventListener('pointerup', function () { panelHold = false; });
+  panelEl.addEventListener('pointercancel', function () { panelHold = false; });
+  panelEl.addEventListener('pointerleave', function () { panelHold = false; });
+
+  panelEl.addEventListener('click', function (e) {
+    if (e.target.closest('[data-buy-pass]')) { buyPass(); return; }
+    if (e.target.closest('[data-go-meadow]')) {
+      if (scene !== 'meadow') setScene('meadow');
+      return;
+    }
+
+    const buyTrapBtn = e.target.closest('[data-buy-trap]');
+    if (buyTrapBtn) { buyTrap(buyTrapBtn.dataset.buyTrap); return; }
+
+    const trapCard = e.target.closest('[data-trap-card]');
+    if (trapCard) { selectTrap(trapCard.dataset.trapCard); return; }
+
+    const feedSelBtn = e.target.closest('[data-feed-sel]');
+    if (feedSelBtn) { setFeedSel(feedSelBtn.dataset.feedSel); return; }
+
+    const feedBtn = e.target.closest('[data-feed]');
+    if (feedBtn) { feedKept(feedBtn.dataset.feed); return; }
+
+    const asellBtn = e.target.closest('[data-asell]');
+    if (asellBtn) { sellKept(asellBtn.dataset.asell); return; }
+
+    const afreeBtn = e.target.closest('[data-afree]');
+    if (afreeBtn) { freeKept(afreeBtn.dataset.afree); return; }
+
+    const buySeedBtn = e.target.closest('[data-buy-seed]');
+    if (buySeedBtn) { buySeed(buySeedBtn.dataset.buySeed); return; }
+
+    const seedCard = e.target.closest('[data-seed]');
+    if (seedCard) { selectHand(seedCard.dataset.seed); return; }
+
+    const buyToolBtn = e.target.closest('[data-buy-tool]');
+    if (buyToolBtn) { buyTool(buyToolBtn.dataset.buyTool, parseInt(buyToolBtn.dataset.tier, 10)); return; }
+
+    const eqBtn = e.target.closest('[data-eq]');
+    if (eqBtn) { equipTool(eqBtn.dataset.eq, parseInt(eqBtn.dataset.tier, 10)); return; }
+
+    const eqCard = e.target.closest('[data-eq-card]');
+    if (eqCard) {
+      const kind = eqCard.dataset.eqCard;
+      const tier = parseInt(eqCard.dataset.tier, 10);
+      if (state.owned[kind][tier]) equipTool(kind, tier);
+      else { sfx('click'); toast('还没有这件工具，点右侧价格购买'); }
+      return;
+    }
+
+    const sellBtn = e.target.closest('[data-sell]');
+    if (sellBtn) { sellCrop(sellBtn.dataset.sell); return; }
+
+    if (e.target.closest('[data-sell-all]')) { sellAllCrops(); return; }
+
+    const visitBtn = e.target.closest('[data-visit]');
+    if (visitBtn) {
+      if (viewId === visitBtn.dataset.visit) leaveFarm();
+      else visitPlayer(visitBtn.dataset.visit);
+      return;
+    }
+  });
+
+  tabsEl.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-tab]');
+    if (!btn) return;
+    activeTab = btn.dataset.tab;
+    sfx('click');
+    renderPanels();
+  });
+
+  backBtn.addEventListener('click', leaveFarm);
+  sceneSwitch.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-scene]');
+    if (!btn || !state) return;
+    if (btn.dataset.scene === scene && !viewId) { sfx('click'); return; }
+    setScene(btn.dataset.scene);
+  });
+  shopBuilding.addEventListener('click', function () {
+    if (!atShopDoor()) { toast('走到杂货铺门口才能打开商店'); return; }
+    openSide();
+  });
+  ranchEl.addEventListener('click', function (e) {
+    const el = e.target.closest('[data-aid]');
+    if (!el || scene !== 'ranch') return;
+    const a = findAnimal(el.dataset.aid);
+    if (!a) return;
+    const d = Math.max(Math.abs(player.x - a.x), Math.abs(player.y - a.y));
+    if (d > FEED_DIST) { toast('再靠近动物一点'); return; }
+    feedRanchAnimal(a);
+  });
+  cropBarEl.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-hold]');
+    if (!btn) return;
+    setHeldCrop(heldCrop === btn.dataset.hold ? null : btn.dataset.hold);
+    sfx('click');
+  });
+  panelCloseBtn.addEventListener('click', closeSide);
+  meadowEl.addEventListener('click', function (e) {
+    const el = e.target.closest('[data-mid]');
+    if (!el) return;
+    let target = null;
+    for (let i = 0; i < wild.list.length; i++) {
+      if (String(wild.list[i].id) === el.dataset.mid) { target = wild.list[i]; break; }
+    }
+    if (!target) return;
+    const d = Math.max(Math.abs(player.x - target.x), Math.abs(player.y - target.y));
+    if (d > CATCH_DIST) { toast('再靠近一点，才能设下陷阱'); return; }
+    tryCapture(target);
+  });
+
+  window.addEventListener('keydown', function (e) {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (!state) return;
+    if (!adminEl.classList.contains('hide')) return;
+
+    const k = e.key.toLowerCase();
+
+    if (k === 'w' || k === 'arrowup') { keys.w = true; e.preventDefault(); }
+    else if (k === 's' || k === 'arrowdown') { keys.s = true; e.preventDefault(); }
+    else if (k === 'a' || k === 'arrowleft') { keys.a = true; e.preventDefault(); }
+    else if (k === 'd' || k === 'arrowright') { keys.d = true; e.preventDefault(); }
+    else if (k === 'e') {
+      if (!e.repeat) {
+        if (scene === 'meadow') {
+          if (captureTarget) tryCapture(captureTarget);
+          else toast('靠近野生动物才能捕捉');
+        } else if (scene === 'ranch') {
+          feedNearestRanch();
+        } else if (viewId) {
+          if (stealTarget >= 0) doSteal(stealTarget);
+        } else if (atShopDoor()) {
+          openSide();
+        }
+      }
+    } else if (k === 'q') {
+      if (scene === 'ranch' && heldCrop) {
+        setHeldCrop(null);
+        sfx('click');
+      }
+    } else if (k >= '1' && k <= '8') {
+      const id = CROP_ORDER[parseInt(k, 10) - 1];
+      if (id) {
+        selectHand(id);
+        sfx('click');
+      }
+    }
+  });
+
+  window.addEventListener('keyup', function (e) {
+    const k = e.key.toLowerCase();
+    if (k === 'w' || k === 'arrowup') keys.w = false;
+    else if (k === 's' || k === 'arrowdown') keys.s = false;
+    else if (k === 'a' || k === 'arrowleft') keys.a = false;
+    else if (k === 'd' || k === 'arrowright') keys.d = false;
+  });
+
+  window.addEventListener('blur', function () {
+    keys.w = keys.a = keys.s = keys.d = false;
+  });
+
+  dpadEl.addEventListener('pointerdown', function (e) {
+    const btn = e.target.closest('[data-k]');
+    if (btn) {
+      e.preventDefault();
+      keys[btn.dataset.k] = true;
+      return;
+    }
+    if (e.target.closest('[data-act]')) {
+      e.preventDefault();
+      if (scene === 'meadow') {
+        if (captureTarget) tryCapture(captureTarget);
+        else toast('靠近野生动物才能捕捉');
+      } else if (scene === 'ranch') {
+        feedNearestRanch();
+      } else if (stealTarget >= 0) doSteal(stealTarget);
+      else toast('靠近成熟的作物才能偷');
+    }
+  });
+  dpadEl.addEventListener('pointerup', function (e) {
+    const btn = e.target.closest('[data-k]');
+    if (btn) { e.preventDefault(); keys[btn.dataset.k] = false; }
+  });
+  dpadEl.addEventListener('pointerleave', function () {
+    keys.w = keys.a = keys.s = keys.d = false;
+  });
+  dpadEl.addEventListener('pointercancel', function () {
+    keys.w = keys.a = keys.s = keys.d = false;
+  });
+
+  muteBtn.addEventListener('click', function () {
+    if (!state) return;
+    state.muted = !state.muted;
+    muteBtn.textContent = state.muted ? '🔇' : '🔊';
+    if (!state.muted) sfx('click');
+    save();
+  });
+
+  logoutBtn.addEventListener('click', function () {
+    if (!sessionUser) return;
+    if (!window.confirm('确定退出登录吗？进度会自动保存。')) return;
+    save();
+    NET.online = false;
+    NET.id = null;
+    NET.players = [];
+    NET.busy = false;
+    NET.token = null;
+    NET.lastPushBody = '';
+    NET.lastPushAt = 0;
+    state = null;
+    sessionUser = null;
+    viewId = null;
+    remoteFarm = null;
+    stealTarget = -1;
+    resetSceneRuntime();
+    closeSide();
+    promptEl.classList.remove('show');
+    toggleChat(false);
+    updateNetPill();
+    userNameEl.textContent = '未登录';
+    authEl.classList.remove('hide');
+    authPass.value = '';
+    authPass2.value = '';
+    authMsg.textContent = '';
+    setAuthMode('login');
+    authUser.focus();
+  });
+
+  resetBtn.addEventListener('click', function () {
+    if (!state) return;
+    if (!window.confirm('确定要重新开始吗？当前进度会清空。')) return;
+    state = newState();
+    state.name = sessionUser;
+    viewId = null;
+    remoteFarm = null;
+    resetSceneRuntime();
+    closeSide();
+    player.x = 2.5;
+    player.y = 1.5;
+    tiles.forEach(function (t) { t.sig = ''; });
+    muteBtn.textContent = '🔊';
+    actorNameEl.textContent = sessionUser;
+    updateFarmHeader();
+    renderToolbar();
+    renderPanels();
+    save();
+    toast('新的农场生活开始了，加油！');
+  });
+
+  window.addEventListener('beforeunload', save);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') save();
+  });
+  setInterval(save, 5000);
+
+  /* ================= 渲染 ================= */
+  let metricsCache = null;
+  window.addEventListener('resize', function () { metricsCache = null; });
+
+  function getMetrics() {
+    if (metricsCache) return metricsCache;
+    if (!tiles.length) return null;
+    const a = tiles[0].el.getBoundingClientRect();
+    if (!a.width) return null;
+    const st = stageEl.getBoundingClientRect();
+    const b = tiles[1] ? tiles[1].el.getBoundingClientRect() : a;
+    const cRow = tiles[COLS] ? tiles[COLS].el.getBoundingClientRect() : a;
+    metricsCache = {
+      ox: a.left - st.left,
+      oy: a.top - st.top,
+      tw: a.width,
+      th: a.height,
+      gx: b.left - a.right,
+      gy: cRow.top - a.bottom
+    };
+    return metricsCache;
+  }
+
+  function currentSource() {
+    if (viewId) {
+      return {
+        plots: remoteFarm ? remoteFarm.plots : [],
+        unlocked: remoteFarm ? (remoteFarm.unlocked || COLS * ROWS) : 0
+      };
+    }
+    return { plots: state.plots, unlocked: state.unlocked };
+  }
+
+  function plotAt(plots, i, remote) {
+    const p = plots[i];
+    if (!p) return { state: 'wild', crop: null, grow: 0, water: 0 };
+    if (!remote) return p;
+    return {
+      state: p.s === 'plant' ? 'plant' : (p.s === 'soil' ? 'soil' : 'wild'),
+      crop: p.c || null,
+      grow: clamp(+p.g || 0, 0, 1),
+      water: clamp(+p.w || 0, 0, 1)
+    };
+  }
+
+  function drawTile(i, src, remote) {
+    const t = tiles[i];
+    const p = plotAt(src.plots, i, remote);
+    const locked = i >= src.unlocked;
+    let cls = 'tile';
+    let cropText = '';
+    let scale = 1;
+    let barW = 0;
+    let showDrop = false;
+    let lockText = '';
+
+    if (locked) {
+      cls += ' locked';
+      lockText = remote ? '🔒' : ('💰 ' + unlockCost());
+    } else if (p.state === 'wild') {
+      cls += ' wild';
+    } else if (p.state === 'soil') {
+      cls += ' soil';
+    } else {
+      const c = CROPS[p.crop];
+      if (!c) {
+        cls += ' soil';
+      } else {
+        const ready = p.grow >= 1;
+        const stage = p.grow < 0.28 ? 0 : (p.grow < 0.6 ? 1 : (p.grow < 0.85 ? 2 : 3));
+        cls += ' growing stage' + stage + (ready ? ' ready' : '');
+        cropText = c.stages[stage];
+        scale = [0.6, 0.76, 0.92, 1.08][stage];
+        barW = p.grow;
+        showDrop = !ready && p.water < 0.12;
+      }
+    }
+
+    const sig = cls + '|' + cropText + '|' + lockText;
+    if (sig !== t.sig) {
+      t.sig = sig;
+      t.el.className = cls;
+      t.crop.textContent = cropText;
+      t.lockb.textContent = lockText;
+    }
+    t.el.classList.toggle('wet', !locked && p.state === 'plant' && p.water > 0.35);
+    t.el.classList.toggle('can', locked && !remote && state.coins >= unlockCost());
+    t.crop.style.transform = 'scale(' + scale + ')';
+    t.bar.style.transform = 'scaleX(' + barW + ')';
+    t.drop.style.opacity = showDrop ? '1' : '0';
+  }
+
+  function drawActor() {
+    if (scene === 'ranch') {
+      const rc = ranchCam;
+      if (!rc.u) return;
+      const size = rc.u;
+      actorEl.style.width = size.toFixed(1) + 'px';
+      actorEl.style.height = size.toFixed(1) + 'px';
+      actorEl.style.fontSize = (size * 0.8) + 'px';
+      const rx = rc.x + player.x * rc.u;
+      const ry = rc.y + player.y * rc.u;
+      actorEl.style.transform = 'translate(' + rx.toFixed(1) + 'px,' + ry.toFixed(1) + 'px)';
+    } else {
+      const m = getMetrics();
+      if (!m) return;
+      actorEl.style.width = m.tw + 'px';
+      actorEl.style.height = m.th + 'px';
+      actorEl.style.fontSize = (m.tw * 0.7) + 'px';
+      const x = m.ox + player.x * (m.tw + m.gx);
+      const y = m.oy + player.y * (m.th + m.gy);
+      actorEl.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+    }
+    actorEl.classList.toggle('walk', player.moving);
+    avatarEl.style.transform = 'scaleX(' + (player.dir < 0 ? -1 : 1) + ')';
+    if (actorNameEl.textContent !== state.name) actorNameEl.textContent = state.name;
+  }
+
+  function nearestStealable() {
+    if (!viewId || !remoteFarm || !remoteFarm.plots) return -1;
+    let best = -1;
+    let bestD = 99;
+    for (let i = 0; i < remoteFarm.plots.length; i++) {
+      const p = remoteFarm.plots[i];
+      if (p && p.s === 'plant' && +p.g >= 1) {
+        const px = i % COLS;
+        const py = Math.floor(i / COLS);
+        const d = Math.max(Math.abs(player.x - px), Math.abs(player.y - py));
+        if (d < bestD) { bestD = d; best = i; }
+      }
+    }
+    return bestD <= 1.15 ? best : -1;
+  }
+
+  function updatePrompt() {
+    if (scene === 'ranch') {
+      captureTarget = null;
+      stealTarget = -1;
+      const a = nearestRanchAnimal();
+      feedTarget = a;
+      if (a) {
+        if (heldCrop) {
+          promptEl.innerHTML = '按 <b>E</b> 喂食 ' + CROPS[heldCrop].icon + ' · ' + ANIMALS[a.sp].name;
+        } else {
+          promptEl.innerHTML = '先点下方作物拿在手上';
+        }
+        promptEl.classList.add('show');
+      } else {
+        promptEl.classList.remove('show');
+      }
+      return;
+    }
+    feedTarget = null;
+    if (scene === 'meadow') {
+      const a = nearestWild();
+      captureTarget = a;
+      for (let i = 0; i < wild.list.length; i++) {
+        wild.list[i].el.classList.toggle('near', wild.list[i] === a);
+      }
+      if (a) {
+        promptEl.innerHTML = '按 <b>E</b> 捕捉 ' +
+          (a.baby ? ANIMALS[a.sp].baby : ANIMALS[a.sp].adult) + ANIMALS[a.sp].name;
+        promptEl.classList.add('show');
+      } else {
+        promptEl.classList.remove('show');
+      }
+      stealTarget = -1;
+      return;
+    }
+    captureTarget = null;
+    if (!viewId && atShopDoor()) {
+      stealTarget = -1;
+      promptEl.innerHTML = '按 <b>E</b> 打开商店';
+      promptEl.classList.add('show');
+      return;
+    }
+    const idx = nearestStealable();
+    stealTarget = idx;
+    if (idx >= 0) {
+      const p = remoteFarm.plots[idx];
+      const c = CROPS[p.c];
+      promptEl.innerHTML = '按 <b>E</b> 偷取 ' + (c ? c.icon + c.name : '作物');
+      promptEl.classList.add('show');
+    } else {
+      promptEl.classList.remove('show');
+    }
+  }
+
+  function draw() {
+    coinsEl.textContent = String(Math.floor(state.coins));
+    dayEl.textContent = String(state.day);
+    dayFillEl.style.transform = 'scaleX(' + (state.dayT / DAY_LEN).toFixed(4) + ')';
+
+    const dp = state.dayT / DAY_LEN;
+    const night = dp > 0.7 ? Math.min(0.4, (dp - 0.7) / 0.2 * 0.4) : 0;
+    nightEl.style.opacity = night.toFixed(3);
+
+    const src = currentSource();
+    const remote = !!viewId;
+    const m = getMetrics();
+    if (scene === 'ranch') {
+      drawRanch();
+    } else if (scene === 'meadow') {
+      if (m) drawWild(m);
+    } else {
+      for (let i = 0; i < tiles.length; i++) drawTile(i, src, remote);
+    }
+
+    drawShop();
+    drawActor();
+    updatePrompt();
+  }
+
+  /* ================= 主循环 ================= */
+  let lastT = performance.now();
+  let netTimer = 0;
+  let remoteTimer = 0;
+  let joinTimer = 0;
+
+  function update(dt) {
+    // 时间与作物生长
+    state.dayT += dt;
+    if (state.dayT >= DAY_LEN) {
+      state.dayT -= DAY_LEN;
+      state.day += 1;
+    }
+    const speed = toolOf('can').speed;
+    for (let i = 0; i < state.plots.length; i++) {
+      const p = state.plots[i];
+      if (p.state === 'plant' && p.grow < 1 && p.water > 0) {
+        const c = CROPS[p.crop];
+        if (!c) continue;
+        p.grow = Math.min(1, p.grow + dt * speed / c.grow);
+        p.water = Math.max(0, p.water - dt / c.water);
+      }
+    }
+
+    // 角色移动
+    let dx = 0;
+    let dy = 0;
+    if (keys.w) dy -= 1;
+    if (keys.s) dy += 1;
+    if (keys.a) dx -= 1;
+    if (keys.d) dx += 1;
+    player.moving = !!(dx || dy);
+    if (player.moving) {
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len;
+      dy /= len;
+      if (scene === 'ranch') {
+        const rs = SPEED * 1.25;
+        player.x = clamp(player.x + dx * rs * dt, 0.2, RANCH_W - 0.9);
+        player.y = clamp(player.y + dy * rs * dt, 0.2, RANCH_H - 0.9);
+      } else {
+        const maxY = (scene === 'farm' && !viewId) ? FARM_H - 1 : ROWS - 1;
+        const nx = clamp(player.x + dx * SPEED * dt, 0, COLS - 1);
+        const ny = clamp(player.y + dy * SPEED * dt, 0, maxY);
+        if (scene === 'farm' && !viewId) {
+          // 杂货铺是实体建筑：分轴判定，可以从两侧绕行
+          if (!farmBlocked(nx, player.y)) player.x = nx;
+          if (!farmBlocked(player.x, ny)) player.y = ny;
+        } else {
+          player.x = nx;
+          player.y = ny;
+        }
+      }
+      if (dx) player.dir = dx < 0 ? -1 : 1;
+    }
+
+    // 草原 / 牧场：动物游走，繁育配对与面板倒计时
+    updateWild(dt);
+    updateRanch(dt);
+    const now = Date.now();
+    const ev = pairTick(state.animals, now, ANIMAL_CAP, function (sp) {
+      return makeAnimal(sp, true);
+    });
+    if (ev.born) {
+      sfx('harvest');
+      toast('🎉 ' + ANIMALS[ev.born].baby + ' 牧场里诞生了一只' + ANIMALS[ev.born].name + '宝宝！');
+      save();
+    } else if (ev.full && now - fullToastAt > 5000) {
+      fullToastAt = now;
+      toast('牧场已满（' + ANIMAL_CAP + ' 只），新生宝宝没有位置');
+    }
+    uiTimer += dt;
+    if (uiTimer >= 1) {
+      uiTimer = 0;
+      if (activeTab === 'ranch' && state && !panelHold) renderRanch();
+    }
+
+    // 联机同步
+    netTimer += dt;
+    if (netTimer >= 0.7) {
+      netTimer = 0;
+      NET.sync();
+    }
+    if (viewId) {
+      remoteTimer += dt;
+      if (remoteTimer >= 1.2) {
+        remoteTimer = 0;
+        refreshRemote();
+      }
+    }
+    if (!NET.online) {
+      joinTimer += dt;
+      if (joinTimer >= 6) {
+        joinTimer = 0;
+        NET.tryJoin().then(function () {
+          if (NET.online) NET.sync();
+        });
+      }
+    }
+  }
+
+  function loop(now) {
+    let dt = (now - lastT) / 1000;
+    lastT = now;
+    if (dt > 0.3) dt = 0.3;
+    if (state) {
+      if (dt > 0) update(dt);
+      draw();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  /* ================= 启动 ================= */
+  buildTiles();
+  buildRanchWorld();
+  setAuthMode('login');
+  NET.ping().then(showServerMode);
+  updateNetPill();
+  requestAnimationFrame(loop);
+  authUser.focus();
+})();
+</script>
+</body>
+</html>

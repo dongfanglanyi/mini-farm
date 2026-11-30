@@ -1,0 +1,14 @@
+{
+  "name": "mini-farm",
+  "version": "1.0.0",
+  "private": true,
+  "description": "小小农场 · 种田小游戏（联机与账号服务）",
+  "main": "node-server.js",
+  "engineStrict": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node node-server.js"
+  }
+}
